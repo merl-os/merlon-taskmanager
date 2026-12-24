@@ -12,6 +12,7 @@ saber qué hace y qué falta.
     scripts/usage.sh [segundos] [página]   # lo que gasta el propio programa
     scripts/sandbox.sh <carpeta> <orden…>  # cualquier otra cosa en esa sesión
     scripts/dev.sh rpm && scripts/rpmtest.sh <carpeta>   # el paquete y su comprobación
+    scripts/kinoite.sh                                   # lo instala en la imagen de Kinoite; es lo que pasa la CI
     build/bin/sampledump [segundos] [details]  # lo que se lee del equipo, para comparar cifras
 
 `SANDBOX_COLORS=PlasmaCenterLight` en `shots`, `usage` y `sandbox`, para el tema claro. Con

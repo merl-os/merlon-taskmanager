@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+  # La imagen de Kinoite cambia a diario: así se sabe si una versión nueva de Plasma rompe algo,
+  # aunque aquí no haya cambiado nada.
+  schedule:
+    - cron: '17 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    name: Pruebas y paquetes en Kinoite
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Preparar las imágenes
+        run: |
+          podman pull -q quay.io/fedora-ostree-desktops/kinoite:45 &
+          kinoite=$!
+          scripts/dev.sh image
+          wait "${kinoite}"
+          df -h /
+
+      - name: Compilar, pasar las pruebas y empaquetar
+        run: scripts/dev.sh rpm
+
+      - name: Probar los paquetes en Kinoite
+        run: scripts/kinoite.sh
