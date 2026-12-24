@@ -1,4 +1,4 @@
-# Se crea con: scripts/dev.sh rpm, y se comprueba con scripts/rpmtest.sh
+# Built with scripts/dev.sh rpm and checked with scripts/rpmtest.sh
 
 Name:           taskmanager
 Version:        0.1.0

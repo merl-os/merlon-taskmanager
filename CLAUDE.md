@@ -1,79 +1,78 @@
-# Administrador de tareas
+# Merlon Task Manager
 
-El de Windows 11 (24H2) para Plasma 6, hermano de `../merlon-control-panel`: mismas convenciones, y su
-decoración es la referencia para la barra de título, que aquí es propia. Lee `README.md` para
-saber qué hace y qué falta.
+The Windows 11 (24H2) Task Manager for Plasma 6, a sibling of `../merlon-control-panel`: same conventions, and
+the window decoration there is the reference for the title bar, which here is our own. Read `README.md` for
+what it does and what is missing.
 
-## Órdenes
+## Commands
 
-    scripts/dev.sh build            # compila en Podman, sin red; el equipo no tiene compiladores
-    scripts/dev.sh test [-R nombre] # compila y pasa las pruebas
-    scripts/shots.sh <carpeta> [página…]   # capturas con los datos reales, en una sesión aislada
-    scripts/usage.sh [segundos] [página]   # lo que gasta el propio programa
-    scripts/sandbox.sh <carpeta> <orden…>  # cualquier otra cosa en esa sesión
-    scripts/dev.sh rpm && scripts/rpmtest.sh <carpeta>   # el paquete y su comprobación
-    scripts/kinoite.sh                                   # lo instala en la imagen de Kinoite; es lo que pasa la CI
-    build/bin/sampledump [segundos] [details]  # lo que se lee del equipo, para comparar cifras
+    scripts/dev.sh build            # builds in Podman, without network; the host has no compilers
+    scripts/dev.sh test [-R name]   # builds and runs the tests
+    scripts/shots.sh <folder> [page…]      # screenshots with real data, in an isolated session
+    scripts/usage.sh [seconds] [page]      # what the program itself uses
+    scripts/sandbox.sh <folder> <command…> # anything else in that session
+    scripts/dev.sh rpm && scripts/rpmtest.sh <folder>    # the package and its checks
+    scripts/kinoite.sh                                   # installs it on the Kinoite image; this is what CI runs
+    build/bin/sampledump [seconds] [details]   # what is read from the machine, to compare figures
 
-`SANDBOX_COLORS=PlasmaCenterLight` en `shots`, `usage` y `sandbox`, para el tema claro. Con
-`WINDOWTEST_SHOTS=/tmp/out`, `windowtest` guarda capturas de menús y diálogos; una sola función: `windowtest details`.
-Entera tarda más de un minuto: mejor repartida en varias sesiones a la vez, por funciones. La bandeja
-y ocultar la ventana solo se prueban con `SANDBOX_APPS=kded6`.
+`SANDBOX_COLORS=PlasmaCenterLight` in `shots`, `usage` and `sandbox` gives the light theme. With
+`WINDOWTEST_SHOTS=/tmp/out`, `windowtest` saves screenshots of menus and dialogs; for a single function:
+`windowtest details`. The whole of it takes over a minute: better split by function across several sessions at
+once. The tray icon and hiding the window are only tested with `SANDBOX_APPS=kded6`.
 
-## Estructura
+## Structure
 
-- `src/core`: sin interfaz. `Sampler` (en su propio hilo) junta en un `Snapshot` lo que leen
-  `ProcessReader`, `SystemReader`, `Nvidia` y `NetworkUsage`. De él salen las tablas y
-  `Performance` (las gráficas). `TableModel` es la base de todas las tablas (orden, filtro,
-  selección): `ProcessModel` (Procesos y Usuarios), `DetailsModel`, `ServicesModel`,
-  `StartupModel` y `HistoryModel`. La que no se ve tiene `active` a falso y no trabaja.
-- Solo cambian algo `TaskActions` (procesos y sesiones), `Services` (servicios) y `Startup`
-  (`~/.config/autostart`).
-- `src/app`: `Application` lo une todo y lo da a QML como `org.taskmanager.core`; los `.qml` son
-  `org.taskmanager.ui`. Los colores y medidas están en `Look.qml`.
-- `Options.qml` guarda lo que se elige en Configuración y `Main.qml` lo lleva a su sitio con `Binding`:
-  `Appearance` (tema), `Pace` (cada cuánto se lee), `Windows` (siempre visible), los modelos…
-- `Table.qml` es la tabla de todas las páginas; cada una pone sus columnas y sus menús. Lo que el
-  usuario elige se guarda con el prefijo `settings`; el de Procesos está vacío y así se queda.
-- `data/systemd`: el temporizador que mide el arranque donde no está Aegis.
-- `autotests`: los lectores se prueban con un `/proc` y un `/sys` de mentira.
+- `src/core`: no interface. `Sampler`, in its own thread, puts together in a `Snapshot` what `ProcessReader`,
+  `SystemReader`, `Nvidia` and `NetworkUsage` read. The tables and `Performance` (the graphs) come from it.
+  `TableModel` is the base of every table (sorting, filter, selection): `ProcessModel` (Processes and Users),
+  `DetailsModel`, `ServicesModel`, `StartupModel` and `HistoryModel`. One that is not on screen has `active` set
+  to false and does no work.
+- Only `TaskActions` (processes and sessions), `Services` (services) and `Startup` (`~/.config/autostart`)
+  change anything.
+- `src/app`: `Application` ties everything together and hands it to QML as `org.taskmanager.core`; the `.qml` files
+  are `org.taskmanager.ui`. Colours and sizes are in `Look.qml`.
+- `Options.qml` stores what is chosen in Settings, and `Main.qml` takes it where it belongs with `Binding`:
+  `Appearance` (theme), `Pace` (how often to read), `Windows` (always on top), the models…
+- `Table.qml` is the table of every page; each page sets its columns and menus. What the user chooses is stored
+  with the `settings` prefix; that of Processes is empty and stays that way.
+- `data/systemd`: the timer that measures startup where Merlon Defender is missing.
+- `autotests`: the readers are tested with a fake `/proc` and `/sys`.
 
-## Lo que conviene saber
+## Good to know
 
-- **Arranque.** Quien mide es Aegis (`../merlon-defender`, `crates/aegis-core/src/startup.rs`) y aquí solo se
-  lee su `startup.json` (`Startup::costs`). Si cambia el formato, hay que cambiarlo en los dos sitios
-  y en la prueba `startupCosts`.
-- **Historial.** `UsageJournal` lee lo que systemd apunta en el diario al terminar cada unidad, y
-  `HistoryModel` le suma lo de las que siguen abiertas (`cpu.stat`). Entre que una se cierra y el
-  diario lo dice, su cifra espera en `m_leaving`, para que el total no baje ni se cuente dos veces.
-- PlasmaCenter abre las páginas con direcciones `taskmanager:performance/cpu` (en su
-  `src/app/taskmanager.cpp`): si se cambia el nombre de una página, hay que cambiarlo allí.
-- Wayland no dice a un programa que lo han minimizado: se sabe por la lista de ventanas.
-- No arrancar por D-Bus lo que no esté ya en marcha (`setAutoStartService(false)`).
-- **Finalizar procesos.** En pruebas, solo los que cree la propia prueba y comprobando el PID
-  justo antes. `sandbox.sh` tiene su propia lista de procesos, pero con `SANDBOX_REAL=1`
-  (`shots.sh` y `usage.sh`) se ven los de verdad: ahí no se pulsa nada.
-- Un PID no identifica a un proceso: el sistema los reutiliza. Va siempre con su `startTime`.
-- La agrupación sale del grupo de control que systemd da a cada aplicación (`ControlGroup`), no
-  de quién lanzó a quién. La excepción es lo que se abre desde una terminal: si tiene ventana y
-  es otra aplicación, forma su propio grupo.
-- En `sandbox.sh` los usuarios del sistema salen como `nfsnobody` y falta la arquitectura de algunos
-  procesos: es por el espacio de usuarios de bwrap. Se comprueba con `sampledump` fuera.
-- No probar con lo real: iniciar o detener servicios, bloquear o cerrar la sesión.
-- KWin solo da la lista de ventanas si el `.desktop` instalado tiene
-  `X-KDE-Wayland-Interfaces` y su `Exec` es la ruta del programa que la pide.
-- `Kirigami.Theme` solo vale en elementos de la escena: en un singleton da negro. Por eso
-  `Main.qml` rellena los colores de `Look`. El acento es `focusColor`, porque el de selección se
-  apaga cuando la ventana no está activa.
-- Las filas de la tabla se reciclan y, mientras esperan, `row.model` no tiene nada: `?? valor`.
-- NVIDIA: la primera versión de `nvmlDeviceGetMemoryInfo` cuenta como usado lo que se reserva el
-  controlador. No despertar una GPU suspendida para leerla.
-- `QT_FORCE_STDERR_LOGGING=1` para ver los mensajes desde una terminal.
+- **Startup.** Merlon Defender does the measuring (`../merlon-defender`, `crates/aegis-core/src/startup.rs`); here we
+  only read its `startup.json` (`Startup::costs`). If the format changes, change it in both places and in the
+  `startupCosts` test.
+- **History.** `UsageJournal` reads what systemd writes to the journal when each unit ends, and `HistoryModel` adds
+  what is still open (`cpu.stat`). Between a unit closing and the journal saying so, its figure waits in
+  `m_leaving`, so that the total neither drops nor is counted twice.
+- The control panel opens pages with addresses such as `taskmanager:performance/cpu` (in its
+  `src/app/taskmanager.cpp`): if you rename a page, rename it there too.
+- Wayland does not tell a program that it has been minimised: we know from the list of windows.
+- Do not start over D-Bus anything that is not already running (`setAutoStartService(false)`).
+- **Ending processes.** In tests, only those created by the test itself, checking the PID right before.
+  `sandbox.sh` has its own list of processes, but with `SANDBOX_REAL=1` (`shots.sh` and `usage.sh`) you see the
+  real ones: do not click on anything there.
+- A PID does not identify a process: the system reuses them. It always goes with its `startTime`.
+- Grouping comes from the control group systemd gives each app (`ControlGroup`), not from who launched whom.
+  The exception is what is opened from a terminal: if it has a window and is another app, it gets its own group.
+- In `sandbox.sh`, system users show up as `nfsnobody` and the architecture of some processes is missing: that is
+  due to the user namespace of bwrap. Check it with `sampledump` outside.
+- Do not test against the real thing: starting or stopping services, locking or closing the session.
+- KWin only gives the list of windows if the installed `.desktop` file has `X-KDE-Wayland-Interfaces` and its `Exec` is
+  the path of the program asking for it.
+- `Kirigami.Theme` only works in items that are in the scene: in a singleton it is black. That is why `Main.qml`
+  fills in the colours of `Look`. The accent is `focusColor`, because the selection one fades when the window is
+  not active.
+- Table rows are recycled and, while they wait, `row.model` holds nothing: `?? value`.
+- NVIDIA: the first version of `nvmlDeviceGetMemoryInfo` counts as used what the driver reserves. Do not wake up a
+  suspended GPU to read it.
+- `QT_FORCE_STDERR_LOGGING=1` shows the messages in a terminal.
 
-## Convenciones
+## Conventions
 
-- Código, comentarios y textos de origen en inglés; documentación y scripts en español.
-- Todo texto visible pasa por `i18nc()` y se traduce a mano en `po/es/taskmanager.po`, con las
-  palabras del Windows en español. La prueba `translations` avisa si falta o sobra alguno.
-- Nada de logotipos ni dibujos de Microsoft que no sean libres.
-- `.clang-format` es el de KDE.
+- Everything in the repository is in English: code, comments, documentation, scripts and commit messages.
+- All visible text goes through `i18nc()` and is translated by hand in `po/es/taskmanager.po`, with the words of the
+  Spanish Windows. The `translations` test tells if any is missing or left over.
+- No Microsoft logos or artwork that are not free.
+- `.clang-format` is that of KDE.

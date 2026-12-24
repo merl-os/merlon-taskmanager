@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Mide lo que gasta el propio administrador con los procesos reales, en una sesión aislada.
+# Measures what the task manager itself uses with the real processes, in an isolated session.
 #
-#   scripts/usage.sh [segundos] [página]
+#   scripts/usage.sh [seconds] [page]
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ "${1:-}" != "--inside" ]]; then
@@ -11,14 +11,14 @@ if [[ "${1:-}" != "--inside" ]]; then
   exit
 fi
 seconds="$2"
-# Con la GPU de verdad: OpenGL por programa gastaría procesador que en el escritorio no gasta.
+# With the real GPU: software OpenGL would use CPU that is not used on the desktop.
 env -u LIBGL_ALWAYS_SOFTWARE /tmp/app/build/bin/taskmanager --screenshot /tmp/usage.png --after "$((seconds + 6))" "$3" 2>/dev/null &
 pid=$!
-sleep 4 # el arranque aparte
+sleep 4 # startup is not counted
 ticks() { awk '{ print $14 + $15 }' "/proc/${pid}/stat"; }
 before="$(ticks)"
 sleep "${seconds}"
 after="$(ticks)"
 awk -v t="$((after - before))" -v s="${seconds}" -v hz="$(getconf CLK_TCK)" -v page="$3" -v rss="$(awk '/^Pss:/ { print $2 }' "/proc/${pid}/smaps_rollup")" \
-  'BEGIN { printf "%s: %.1f %% de un núcleo, %.0f MB\n", page, 100 * t / hz / s, rss / 1024 }'
+  'BEGIN { printf "%s: %.1f%% of a core, %.0f MB\n", page, 100 * t / hz / s, rss / 1024 }'
 wait "${pid}"

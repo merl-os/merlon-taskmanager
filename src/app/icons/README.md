@@ -1,4 +1,4 @@
-Iconos de [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) 1.1.348, de
-Microsoft, con licencia MIT (`LICENSE`): los de 20 px o 16 px, `regular`.
+Icons from Microsoft's [Fluent System Icons](https://github.com/microsoft/fluentui-system-icons) 1.1.348,
+under the MIT licence (`LICENSE`): the 20 px or 16 px ones, `regular`.
 
-Son propios, con la licencia del proyecto, `processes.svg` y los de `color/`.
+`processes.svg` and those in `color/` are our own, under the licence of the project.

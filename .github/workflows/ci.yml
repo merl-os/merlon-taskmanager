@@ -6,8 +6,8 @@ on:
       - main
   pull_request:
   workflow_dispatch:
-  # La imagen de Kinoite cambia a diario: así se sabe si una versión nueva de Plasma rompe algo,
-  # aunque aquí no haya cambiado nada.
+  # The Kinoite image changes every day: this tells whether a new version of Plasma breaks something,
+  # even if nothing has changed here.
   schedule:
     - cron: '17 5 * * 1'
 
@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   test:
-    name: Pruebas y paquetes en Kinoite
+    name: Tests and packages on Kinoite
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -28,15 +28,15 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Preparar las imágenes
+      - name: Prepare the images
         run: |
-          # Kinoite ocupa 7,5 GB, y en un repositorio privado el equipo tiene libres poco más de 10.
-          # Android no hace falta aquí.
+          # Kinoite takes 7.5 GB, and the runner of a private repository has little more than 10 free.
+          # Android is not needed here.
           sudo rm -rf /usr/local/lib/android &
           android=$!
           podman pull -q quay.io/fedora-ostree-desktops/kinoite:45 &
           kinoite=$!
-          # Los servidores de Fedora fallan a ratos, mientras se actualizan.
+          # Fedora servers fail now and then while they are being updated.
           for attempt in 1 2 3; do
             scripts/dev.sh image && break
             ((attempt < 3)) || exit 1
@@ -46,8 +46,8 @@ jobs:
           wait "${kinoite}"
           df -h /
 
-      - name: Compilar, pasar las pruebas y empaquetar
+      - name: Build, run the tests and package
         run: scripts/dev.sh rpm
 
-      - name: Probar los paquetes en Kinoite
+      - name: Test the packages on Kinoite
         run: scripts/kinoite.sh
