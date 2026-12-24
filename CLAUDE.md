@@ -1,6 +1,6 @@
 # Administrador de tareas
 
-El de Windows 11 (24H2) para Plasma 6, hermano de `../plasmacenter`: mismas convenciones, y su
+El de Windows 11 (24H2) para Plasma 6, hermano de `../merlon-control-panel`: mismas convenciones, y su
 decoración es la referencia para la barra de título, que aquí es propia. Lee `README.md` para
 saber qué hace y qué falta.
 
@@ -39,7 +39,7 @@ y ocultar la ventana solo se prueban con `SANDBOX_APPS=kded6`.
 
 ## Lo que conviene saber
 
-- **Arranque.** Quien mide es Aegis (`../aegis`, `crates/aegis-core/src/startup.rs`) y aquí solo se
+- **Arranque.** Quien mide es Aegis (`../merlon-defender`, `crates/aegis-core/src/startup.rs`) y aquí solo se
   lee su `startup.json` (`Startup::costs`). Si cambia el formato, hay que cambiarlo en los dos sitios
   y en la prueba `startupCosts`.
 - **Historial.** `UsageJournal` lee lo que systemd apunta en el diario al terminar cada unidad, y

@@ -1,7 +1,7 @@
 # Administrador de tareas
 
 El Administrador de tareas de Windows 11 (24H2) para Plasma 6, hecho para ir con
-[PlasmaCenter](https://github.com/catunlock/plasmacenter): mismos colores, tipografía, iconos y barra de título que el
+[PlasmaCenter](https://github.com/merl-os/merlon-control-panel): mismos colores, tipografía, iconos y barra de título que el
 resto del escritorio. C++20 y QML sobre Qt 6 y KDE Frameworks 6.
 
 ## Qué hace
@@ -60,7 +60,7 @@ comprueba sin instalar nada en el equipo.
 
 ### Lo que gasta cada aplicación al arrancar
 
-Lo mide el daemon de [Aegis](https://github.com/catunlock/aegis), `aegis-watchd`: sigue a cada
+Lo mide el daemon de [Aegis](https://github.com/merl-os/merlon-defender), `aegis-watchd`: sigue a cada
 aplicación durante su primer minuto y apunta en `~/.local/state/aegis/startup.json` su procesador,
 su disco y lo que tarda en terminar de cargar.
 
