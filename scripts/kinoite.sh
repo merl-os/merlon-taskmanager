@@ -17,6 +17,8 @@ set -euo pipefail
 mapfile -t rpms < <(find /rpms -name '*.rpm' ! -name '*-debug*')
 ((${#rpms[@]} == 1)) || { echo "FALLO  se esperaba un paquete y hay ${#rpms[@]}: scripts/dev.sh rpm" >&2; exit 1; }
 mapfile -t names < <(rpm -qp --nosignature --qf '%{NAME}\n' "${rpms[@]}")
+# Los servidores de Fedora fallan a ratos, mientras se actualizan: se reintenta la descarga del índice, no las pruebas.
+for _ in 1 2 3; do dnf makecache >/tmp/log 2>&1 && break || sleep 20; done
 dnf install -y --setopt=install_weak_deps=False "${rpms[@]}" >/tmp/log 2>&1 || { cat /tmp/log; exit 1; }
 rpm -V "${names[@]}"
 echo "bien   se instalan: ${names[*]}"

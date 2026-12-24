@@ -36,7 +36,12 @@ jobs:
           android=$!
           podman pull -q quay.io/fedora-ostree-desktops/kinoite:45 &
           kinoite=$!
-          scripts/dev.sh image
+          # Los servidores de Fedora fallan a ratos, mientras se actualizan.
+          for attempt in 1 2 3; do
+            scripts/dev.sh image && break
+            ((attempt < 3)) || exit 1
+            sleep 30
+          done
           wait "${android}"
           wait "${kinoite}"
           df -h /
