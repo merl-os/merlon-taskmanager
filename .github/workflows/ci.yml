@@ -30,9 +30,14 @@ jobs:
 
       - name: Preparar las imágenes
         run: |
+          # Kinoite ocupa 7,5 GB, y en un repositorio privado el equipo tiene libres poco más de 10.
+          # Android no hace falta aquí.
+          sudo rm -rf /usr/local/lib/android &
+          android=$!
           podman pull -q quay.io/fedora-ostree-desktops/kinoite:45 &
           kinoite=$!
           scripts/dev.sh image
+          wait "${android}"
           wait "${kinoite}"
           df -h /
 
