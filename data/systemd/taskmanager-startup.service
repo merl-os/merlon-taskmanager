@@ -1,0 +1,8 @@
+[Unit]
+Description=Measure what the startup apps cost
+
+[Service]
+Type=oneshot
+StateDirectory=taskmanager
+# Also those that have already ended: systemd remembers what they took.
+ExecStart=/bin/sh -c 'exec systemctl --user --all show "app-*@autostart.service" --property=Id,CPUUsageNSec >"$STATE_DIRECTORY/startup"'

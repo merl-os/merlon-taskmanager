@@ -1,0 +1,10 @@
+# For the "Startup impact" column: what each application that opens by itself has cost, measured
+# only once, a minute after the session starts.
+[Unit]
+Description=Measure what the startup apps cost
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Timer]
+OnActiveSec=60
+AccuracySec=1s

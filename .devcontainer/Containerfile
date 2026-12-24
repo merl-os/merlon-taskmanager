@@ -1,0 +1,30 @@
+# Entorno de desarrollo de taskmanager.
+# La versión de Fedora debe coincidir con la del host: se compila aquí, pero el
+# binario se ejecuta en el host contra sus propias librerías Qt/KF6.
+FROM registry.fedoraproject.org/fedora:45
+
+RUN dnf install -y --setopt=install_weak_deps=False \
+        gcc-c++ cmake ninja-build extra-cmake-modules gettext git \
+        clang-tools-extra gdb dbus-daemon \
+        qt6-qtbase-devel qt6-qtdeclarative-devel \
+        kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kconfig-devel \
+        kf6-ki18n-devel kf6-kirigami-devel kf6-kdbusaddons-devel \
+        kf6-kiconthemes-devel kf6-kcrash-devel kf6-kservice-devel \
+        kf6-qqc2-desktop-style breeze-icon-theme google-noto-sans-fonts \
+        appstream desktop-file-utils \
+    && dnf clean all
+
+# Para la distribución: la decoración de ventanas, los RPM y una fuente que Fedora ya empaqueta
+# y que scripts/distro.sh prueba.
+RUN dnf install -y --setopt=install_weak_deps=False \
+        cascadia-mono-fonts kdecoration-devel rpm-build rpmlint fontpackages-filesystem \
+    && dnf clean all
+
+# Lo propio del administrador de tareas: señales con contraseña (libksysguard), lanzar programas
+# (KIO), sombra de la ventana (KWindowSystem) y datos del equipo (libudev).
+RUN dnf install -y --setopt=install_weak_deps=False \
+        libksysguard-devel kf6-kio-devel kf6-kwindowsystem-devel kf6-kauth-devel systemd-devel \
+    && dnf clean all
+
+WORKDIR /workspace
+CMD ["/bin/bash"]

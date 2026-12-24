@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Name[es]=Administrador de tareas
+GenericName=System Monitor
+GenericName[es]=Monitor del sistema
+Comment=See what is running and what the computer is doing
+Comment[es]=Vea qué se está ejecutando y qué hace el equipo
+Exec=@KDE_INSTALL_FULL_BINDIR@/taskmanager %u
+Icon=taskmanager
+MimeType=x-scheme-handler/taskmanager;
+Categories=Qt;KDE;System;Monitor;
+Keywords=process;kill;cpu;memory;disk;gpu;performance;
+Keywords[es]=proceso;matar;finalizar;cpu;memoria;disco;gpu;rendimiento;
+StartupNotify=true
+SingleMainWindow=true
+X-KDE-Shortcuts=Ctrl+Shift+Esc
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management
