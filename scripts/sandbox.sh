@@ -92,6 +92,8 @@ fi
 if [[ "${SANDBOX_SCALE}" != 1 ]]; then
   KSCREEN_BACKEND_INPROCESS=1 kscreen-doctor "output.1.scale.${SANDBOX_SCALE}" >/tmp/kscreen.log 2>&1 || cat /tmp/kscreen.log >&2
 fi
+# Otherwise, seconds after kded6, the welcome of Plasma opens and takes the keyboard from what is being tested.
+printf '[General]\nLastSeenVersion=99.0.0\n' >"${HOME}/.config/plasma-welcomerc"
 for app in ${SANDBOX_APPS}; do
   "${app}" >/dev/null 2>&1 &
 done
