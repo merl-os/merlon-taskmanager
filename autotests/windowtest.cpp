@@ -275,7 +275,7 @@ private Q_SLOTS:
         }
         for (const QString &page : {u"details"_s, u"users"_s, u"startup"_s, u"history"_s, u"services"_s, u"processes"_s}) {
             m_application->show(page);
-            QTRY_VERIFY(find(u"Nothing matches “qqqq”"_s));
+            QTRY_VERIFY2(find(u"Nothing matches “qqqq”"_s), qPrintable(page));
         }
         click(button(u"Clear the search"_s));
         QTRY_VERIFY(!find(u"Nothing matches “qqqq”"_s));
@@ -627,6 +627,12 @@ private:
     void click(QQuickItem *item, Qt::MouseButton which = Qt::LeftButton)
     {
         QVERIFY(item);
+        // What has just been opened is not in its place until the next frame.
+        const QPointer<QQuickItem> target = item;
+        QSignalSpy placed(m_window, &QQuickWindow::afterAnimating);
+        m_window->update();
+        placed.wait(500);
+        QVERIFY(target);
         clickAt(item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint(), which);
     }
     void clickAt(const QPoint &point, Qt::MouseButton which)
