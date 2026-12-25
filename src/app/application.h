@@ -43,6 +43,8 @@ public:
     /** Opens it, or brings it to the front, on this page if it is not empty. */
     void show(const QString &page = {});
 
+    bool eventFilter(QObject *object, QEvent *event) override;
+
 private:
     SystemCatalog m_catalog;
     Packages m_packages;

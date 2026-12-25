@@ -442,10 +442,24 @@ private Q_SLOTS:
         // The next one has to be put there too.
         m_window->hide();
         QTest::qWait(300);
+        QVERIFY(!m_window->isExposed()); // this is what stops the readings
         QVERIFY(!m_application->processes().isActive());
         m_application->show(u"processes"_s);
         QTRY_VERIFY(m_application->processes().isActive());
         QTRY_VERIFY(windows.isOursAbove());
+        // With the window out of sight there is no reason to read the processes, but they are there when it is back.
+        QTRY_VERIFY(m_window->isExposed());
+        m_window->showMinimized();
+        QTRY_VERIFY(!m_window->isExposed());
+        QTest::qWait(300); // for what was already being read
+        QSignalSpy updated(&m_application->processes(), &TableModel::updated);
+        const int rows = m_application->processes().rowCount();
+        QTest::qWait(1500);
+        QCOMPARE(updated.size(), 0);
+        QCOMPARE(m_application->processes().rowCount(), rows);
+        m_application->show();
+        QTRY_VERIFY(updated.size() >= 2);
+
         m_application->show(u"settings/window"_s);
         QTRY_VERIFY(find(u"Always on top"_s));
         click(find(u"Always on top"_s));

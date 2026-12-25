@@ -166,6 +166,22 @@ private Q_SLOTS:
         QCOMPARE(cell(model, u"alone"_s, "description"), u"alone"_s);
     }
 
+    /** The window comes back with the same row chosen. */
+    void nobodyLooking()
+    {
+        DetailsModel model(&m_catalog, nullptr);
+        model.setSnapshot(typical());
+        const int rows = model.rowCount();
+        model.select(model.index(1).data(DetailsModel::KeyRole).toString());
+        const QString key = model.selectedKey();
+        QVERIFY(!key.isEmpty());
+        auto brief = std::make_shared<Snapshot>();
+        brief->brief = true;
+        model.setSnapshot(brief);
+        QCOMPARE(model.rowCount(), rows);
+        QCOMPARE(model.selectedKey(), key);
+    }
+
     void detailsSelection()
     {
         DetailsModel model(&m_catalog, nullptr);
@@ -323,7 +339,14 @@ private Q_SLOTS:
         {
             HistoryModel model(places, &catalog);
             const QAbstractItemModelTester tester(&model);
-            model.setSnapshot(snapshot(true, 5 * 1024 * 1024));
+            // The first part while nobody was looking, when only the network is known.
+            auto brief = std::make_shared<Snapshot>();
+            brief->brief = true;
+            brief->processes = {process(20, 1, {}, editor)};
+            brief->processes[0].networkBytes = 2 * 1024 * 1024;
+            model.setSnapshot(brief);
+            QCOMPARE(model.rowCount(), 0);
+            model.setSnapshot(snapshot(true, 3 * 1024 * 1024));
             // What ended and what is still open, together. Nothing that is not an application.
             QTRY_COMPARE(row(model, u"Editor"_s).value(0), u"0:02:00"_s);
             QCOMPARE(row(model, u"Editor"_s).value(1), u"5.0 MB"_s);

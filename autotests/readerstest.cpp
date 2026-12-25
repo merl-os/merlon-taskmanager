@@ -1,6 +1,7 @@
 #include "controlgroup.h"
 #include "fakefiles.h"
 #include "files.h"
+#include "keptfile.h"
 #include "networkusage.h"
 #include "packages.h"
 #include "processreader.h"
@@ -9,11 +10,15 @@
 #include "systemreader.h"
 #include "text.h"
 
+#include <QDirIterator>
 #include <QLocale>
+#include <QProcess>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QTest>
 
+#include <fcntl.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 using namespace Qt::StringLiterals;
@@ -192,6 +197,179 @@ private Q_SLOTS:
         fields[7] = "90";
         proc.write(u"100/stat"_s, "100 (some) " + fields.join(' ') + '\n');
         QCOMPARE(byPid(reader.read(1, 4))[100].newPageFaults, 20);
+    }
+
+    /** What is not looked at each time, and what makes it be looked at before. */
+    void processesThatChange()
+    {
+        const FakeFiles proc;
+        const auto write = [&proc](qint64 resident, qint64 faults) {
+            proc.write(u"100/stat"_s,
+                       "100 (some) T 1 1 1 0 -1 0 " + QByteArray::number(faults) + " 0 0 0 0 0 0 0 20 0 3 0 5000 9000 " + QByteArray::number(resident) + "\n");
+            proc.write(u"100/statm"_s, "9 " + QByteArray::number(resident) + " 0 1 0 1 0\n");
+        };
+        write(10, 0);
+        proc.write(u"100/cgroup"_s, "0::/user.slice/some.scope\n");
+        ProcessReader reader(proc.path());
+        ProcessSample sample;
+        for (int i = 0; i < 4; ++i) {
+            sample = reader.read(1, 1).value(0);
+        }
+        QVERIFY(sample.stopped);
+        QCOMPARE(sample.memory, 10 * sysconf(_SC_PAGESIZE));
+        QCOMPARE(sample.cgroup, u"/user.slice/some.scope"_s);
+        QCOMPARE(sample.handles, 0);
+        QVERIFY(!sample.disk);
+
+        // Its memory, at once.
+        write(20, 0);
+        QCOMPARE(reader.read(1, 1).value(0).memory, 20 * sysconf(_SC_PAGESIZE));
+        write(20, 7);
+        proc.write(u"100/statm"_s, "9 20 5 1 0 1 0\n");
+        QCOMPARE(reader.read(1, 1).value(0).memory, 15 * sysconf(_SC_PAGESIZE));
+        // The rest, before long.
+        proc.write(u"100/cgroup"_s, "0::/user.slice/other.scope\n");
+        proc.write(u"100/io"_s, "read_bytes: 5\n");
+        QCOMPARE(reader.controlGroup(100), u"/user.slice/other.scope"_s);
+        for (int i = 0; i < 8; ++i) {
+            sample = reader.read(1, 1).value(0);
+        }
+        QCOMPARE(sample.cgroup, u"/user.slice/other.scope"_s);
+        QCOMPARE(sample.disk.value(), 0);
+        // And its name, whenever it wants.
+        proc.write(u"100/stat"_s, "100 (renamed) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 3 0 5000 9000 20\n");
+        QCOMPARE(reader.read(1, 1).value(0).name, u"renamed"_s);
+        QCOMPARE(reader.controlGroup(12345), QString());
+    }
+
+    /** With the real /proc, whose files stop working when their process ends. */
+    void openFiles()
+    {
+        const auto kept = [](const QString &folder = u"/proc/"_s) {
+            int count = 0;
+            for (QDirIterator it(u"/proc/self/fd"_s, QDir::System | QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot); it.hasNext();) {
+                it.next();
+                count += it.fileName().toInt() >= 1024 && it.fileInfo().symLinkTarget().startsWith(folder) ? 1 : 0;
+            }
+            return count;
+        };
+        rlimit before = {};
+        QCOMPARE(getrlimit(RLIMIT_NOFILE, &before), 0);
+        if (before.rlim_max < 2048) {
+            QSKIP("There cannot be so many files open here");
+        }
+        QCOMPARE(kept(), 0);
+        QProcess child;
+        child.start(u"sleep"_s, {u"60"_s});
+        QVERIFY(child.waitForStarted());
+        ProcessReader reader;
+        const auto find = [&reader, &child] {
+            return byPid(reader.read(1, 1)).value(child.processId());
+        };
+        QTRY_COMPARE(find().name, u"sleep"_s);
+        QVERIFY(find().handles >= 3);
+        QVERIFY(find().memory > 0);
+        QVERIFY(find().disk);
+        const QString folder = u"/proc/%1/"_s.arg(child.processId());
+        QCOMPARE(kept(folder), 3);
+
+        // Nobody else notices: neither this program nor the ones that it starts.
+        rlimit after = {};
+        QCOMPARE(getrlimit(RLIMIT_NOFILE, &after), 0);
+        QCOMPARE(after.rlim_cur, before.rlim_cur);
+        const int other = ::open("/dev/null", O_RDONLY | O_CLOEXEC);
+        QVERIFY(other >= 0 && other < 1024);
+        ::close(other);
+        QProcess heir;
+        heir.start(u"sh"_s, {u"-c"_s, u"ls /proc/self/fd | sort -n | tail -1; ulimit -n"_s});
+        QVERIFY(heir.waitForFinished());
+        const QList<QByteArray> lines = heir.readAllStandardOutput().split('\n');
+        QVERIFY(lines.value(0).toInt() < 10);
+        QCOMPARE(lines.value(1).toULongLong(), before.rlim_cur);
+
+        reader.closeFiles();
+        QCOMPARE(kept(), 0);
+        QCOMPARE(find().name, u"sleep"_s);
+        QCOMPARE(kept(folder), 3);
+        child.kill();
+        QVERIFY(child.waitForFinished());
+        QCOMPARE(find().pid, 0);
+        QCOMPARE(kept(folder), 0);
+        QVERIFY(kept() > 0);
+
+        // Another thing in the same place is found, although the previous one was still open.
+        const FakeFiles files;
+        KeptFile file;
+        char buffer[16];
+        const QByteArray path = QFile::encodeName(files.path(u"some"_s));
+        QVERIFY(file.read(path.constData(), buffer).isEmpty());
+        files.write(u"some"_s, "one");
+        QCOMPARE(file.read(path.constData(), buffer), "one");
+        files.write(u"some"_s, "two, and longer than what there is room for");
+        QCOMPARE(file.read(path.constData(), buffer), "two, and longer ");
+        KeptFile whole;
+        QVERIFY(whole.sizeOfFolder(QFile::encodeName(files.path()).constData()));
+        QVERIFY(!KeptFile().sizeOfFolder(path.constData())); // it is not one
+    }
+
+    void units()
+    {
+        const FakeFiles sys;
+        const FakeFiles proc;
+        sys.write(u"block/fake/device/model"_s, "fake");
+        sys.write(u"block/fake/size"_s, "2048\n");
+        sys.write(u"block/fake/dev"_s, "8:0\n");
+        const QString manager = u"/user.slice/user-1.slice/user@1.service/app.slice/"_s;
+        const QString first = manager + u"app-some-1.scope"_s;
+        const QString second = manager + u"app-some-2.scope"_s;
+        const QString known = manager + u"app-known-1.scope"_s;
+        const QString service = u"/system.slice/a.service"_s;
+        const auto spend = [&](const QByteArray &bytes) {
+            for (const QString &unit : {first, second, known, service}) {
+                sys.write(u"fs/cgroup"_s + unit + u"/io.stat"_s, "8:0 rbytes=" + bytes + " wbytes=0 rios=1\n9:9 rbytes=77 wbytes=77\n");
+            }
+        };
+        spend("1000");
+        sys.write(u"fs/cgroup"_s + service + u"/cpu.idle"_s, "1\n");
+        sys.write(u"fs/cgroup"_s + second + u"/cgroup.freeze"_s, "1\n");
+
+        SystemReader reader(proc.path(), sys.path());
+        const auto read = [&] {
+            Snapshot snapshot;
+            reader.read(snapshot, 1);
+            const auto add = [&snapshot](const QString &group, bool disk) {
+                ProcessSample process;
+                process.cgroup = group;
+                process.disk = disk ? std::optional<double>(1) : std::nullopt;
+                snapshot.processes.append(process);
+            };
+            add(first, true);
+            add(first + u"/inside"_s, false);
+            add(second, true);
+            add(known, true);
+            add(service, false);
+            add(QString(), false); // a thread of the kernel
+            reader.readUnits(snapshot, 2);
+            return snapshot.units;
+        };
+        QHash<QString, UnitSample> units = read();
+        QCOMPARE(units.size(), 4);
+        QCOMPARE(units[first].disk.value(), 0);
+        spend("5000");
+        units = read();
+        QCOMPARE(units[first].disk.value(), 2000);
+        QCOMPARE(units[second].disk.value(), 2000); // of the same application, which is shown as a whole
+        QCOMPARE(units[service].disk.value(), 2000);
+        QVERIFY(!units[known].disk); // that of its processes is known
+        QVERIFY(units[service].efficient);
+        QVERIFY(!units[first].efficient);
+        QVERIFY(units[second].frozen);
+        QVERIFY(!units[first].frozen);
+
+        sys.write(u"fs/cgroup"_s + service + u"/cpu.idle"_s, "0\n");
+        QVERIFY(!read()[service].efficient);
+        reader.closeFiles();
+        QVERIFY(read()[second].frozen);
     }
 
     /** With a made-up rpm, that does not know everything and has a file in two packages. */
@@ -480,6 +658,27 @@ private Q_SLOTS:
         QCOMPARE(second.networks[0].received, 2000);
         QCOMPARE(second.networks[0].sent, 0);
         QCOMPARE(second.networks[0].speed, 1e9);
+
+        // With nobody looking: what goes in the graphs, and the rest as it was.
+        proc.write(u"stat"_s, "cpu 60 0 40 80 20 0 0 0 0 0\ncpu0 200 0 0 0 0 0 0 0 0 0\ncpu1 0 0 0 200 0 0 0 0 0 0\nintr 5\n");
+        proc.write(u"uptime"_s, "4000.55 100.0\n");
+        sys.write(u"class/net/lan0/statistics/rx_bytes"_s, "7000\n");
+        Snapshot third;
+        third.brief = true;
+        reader.read(third, 2);
+        QCOMPARE(third.cpu.load.total, 0.5);
+        QCOMPARE(third.networks[0].received, 1000);
+        QCOMPARE(third.disks.size(), 2);
+        QCOMPARE(third.cpu.uptime, 3661);
+        // A disk that appears meanwhile is there as soon as somebody looks.
+        for (const QString &file : {u"device/model"_s, u"size"_s, u"stat"_s}) {
+            sys.write(u"block/new/"_s + file, "2048 0 0 0 0 0 0 0 0 0 0\n");
+        }
+        sys.write(u"block/new/size"_s, "2048\n");
+        Snapshot fourth;
+        reader.read(fourth, 2);
+        QCOMPARE(fourth.disks.size(), 3);
+        QCOMPARE(fourth.cpu.uptime, 4000);
     }
 
     /** Nothing there: a container, or a system that is not what we expect. */

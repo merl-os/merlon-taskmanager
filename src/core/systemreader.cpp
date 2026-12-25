@@ -1,5 +1,6 @@
 #include "systemreader.h"
 
+#include "controlgroup.h"
 #include "files.h"
 #include "hardwarenames.h"
 
@@ -10,12 +11,15 @@
 #include <QNetworkInterface>
 #include <QSet>
 
+#include <utility>
+
 using namespace Qt::StringLiterals;
 
 namespace
 {
-/** Readings between two looks at what seldom changes. */
+/** Readings between two looks at what seldom changes, and with the window out of the screen. */
 constexpr int s_probeEvery = 5;
+constexpr int s_probeEveryBrief = 60;
 
 QStringList folders(const QString &path, const QStringList &names = {})
 {
@@ -78,11 +82,13 @@ int SystemReader::cores() const
 
 void SystemReader::read(Snapshot &snapshot, double elapsed)
 {
-    if (m_readings++ % s_probeEvery == 0) {
+    const bool back = std::exchange(m_brief, snapshot.brief) && !snapshot.brief;
+    if (--m_untilProbe < 0 || back) {
+        m_untilProbe = (snapshot.brief ? s_probeEveryBrief : s_probeEvery) - 1;
         probeDisks();
         probeNetworks();
     }
-    readCpu(snapshot.cpu);
+    readCpu(snapshot.cpu, snapshot.brief);
     readMemory(snapshot.memory);
     readDisks(snapshot.disks, elapsed);
     readNetworks(snapshot.networks, elapsed);
@@ -125,7 +131,7 @@ void SystemReader::probeCpu()
     for (const QString &cpu : folders(cpus, {u"cpu[0-9]*"_s})) {
         const QString frequency = cpus + u'/' + cpu + "/cpufreq/scaling_cur_freq"_L1;
         if (QFile::exists(frequency)) {
-            m_frequencies << frequency;
+            m_frequencies.push_back({QFile::encodeName(frequency), {}});
         }
         for (const QString &index : folders(cpus + u'/' + cpu + "/cache"_L1, {u"index*"_s})) {
             const QString cache = cpus + u'/' + cpu + "/cache/"_L1 + index;
@@ -154,7 +160,7 @@ void SystemReader::probeCpu()
     }
 }
 
-void SystemReader::readCpu(CpuSample &cpu)
+void SystemReader::readCpu(CpuSample &cpu, bool brief)
 {
     cpu = m_cpu;
     QList<CpuTimes> times;
@@ -191,14 +197,18 @@ void SystemReader::readCpu(CpuSample &cpu)
     }
     m_cpuTimes = times;
 
-    double sum = 0;
-    for (const QString &frequency : std::as_const(m_frequencies)) {
-        sum += Files::number(frequency) * 1e3;
+    if (brief) {
+        return; // the rest is not in the graphs, and stays as it was
     }
-    cpu.frequency = m_frequencies.isEmpty() ? 0 : sum / m_frequencies.size();
-    cpu.temperature = temperature(m_cpuTemperature);
-    cpu.handles = Files::read(m_proc + "/sys/fs/file-nr"_L1).simplified().split(' ').first().toLongLong();
-    cpu.uptime = qint64(Files::read(m_proc + "/uptime"_L1).split(' ').first().toDouble());
+    double sum = 0;
+    char buffer[64];
+    for (Frequency &frequency : m_frequencies) {
+        sum += frequency.file.read(frequency.path.constData(), buffer).trimmed().toLongLong() * 1e3;
+    }
+    m_cpu.frequency = cpu.frequency = m_frequencies.empty() ? 0 : sum / m_frequencies.size();
+    m_cpu.temperature = cpu.temperature = temperature(m_cpuTemperature);
+    m_cpu.handles = cpu.handles = Files::read(m_proc + "/sys/fs/file-nr"_L1).simplified().split(' ').first().toLongLong();
+    m_cpu.uptime = cpu.uptime = qint64(Files::read(m_proc + "/uptime"_L1).split(' ').first().toDouble());
 }
 
 void SystemReader::probeMemory()
@@ -258,7 +268,6 @@ QStringList SystemReader::physicalDisks(const QString &device) const
 void SystemReader::probeDisks()
 {
     m_disks.clear();
-    m_diskTemperature.clear();
     const QString blocks = m_sys + "/block"_L1;
     for (const QString &device : folders(blocks)) {
         const QString folder = blocks + u'/' + device;
@@ -281,7 +290,8 @@ void SystemReader::probeDisks()
         if (m_sys == "/sys"_L1) {
             HardwareNames::describeDisk(disk);
         }
-        m_diskTemperature.insert(device, firstTemperature(folder + "/device"_L1));
+        // Here and not each time: the disk has to be asked, and it takes its time to answer.
+        disk.temperature = temperature(firstTemperature(folder + "/device"_L1));
         m_disks.append(disk);
     }
 
@@ -346,7 +356,6 @@ void SystemReader::readDisks(QList<DiskSample> &disks, double elapsed)
     QHash<QString, DiskCounters> counters;
     for (DiskSample &disk : disks) {
         const QList<QByteArray> fields = Files::read(m_sys + "/block/"_L1 + disk.device + "/stat"_L1).simplified().split(' ');
-        disk.temperature = temperature(m_diskTemperature.value(disk.device));
         if (fields.size() < 10) {
             continue;
         }
@@ -417,34 +426,72 @@ void SystemReader::readNetworks(QList<NetworkSample> &networks, double elapsed)
     m_networkCounters = counters;
 }
 
-void SystemReader::readUnits(Snapshot &snapshot, const QStringList &paths, double elapsed)
+void SystemReader::closeFiles()
 {
+    for (auto &[path, unit] : m_units) {
+        unit.idle.close();
+        unit.freeze.close();
+    }
+    for (Frequency &frequency : m_frequencies) {
+        frequency.file.close();
+    }
+}
+
+void SystemReader::readUnits(Snapshot &snapshot, double elapsed)
+{
+    QHash<QString, bool> groups; // whether there is some process whose use of the disks is not known
+    for (const ProcessSample &process : std::as_const(snapshot.processes)) {
+        if (!process.cgroup.isEmpty()) {
+            groups[process.cgroup] |= !process.disk;
+        }
+    }
+    // An application is a single row, whatever the units it has: with one it needs all of them.
+    QHash<QString, QString> applications; // by path of the unit
+    QSet<QString> unknown;
+    for (const auto &[path, incomplete] : std::as_const(groups).asKeyValueRange()) {
+        const ControlGroup group = ControlGroup::parse(path);
+        if (group.path.isEmpty()) {
+            continue;
+        }
+        applications.insert(group.path, group.application.isEmpty() ? group.path : group.application);
+        if (incomplete) {
+            unknown.insert(applications.value(group.path));
+        }
+    }
+
     QSet<QByteArray> numbers;
     for (const DiskSample &disk : std::as_const(m_disks)) {
         numbers.insert(Files::read(m_sys + "/block/"_L1 + disk.device + "/dev"_L1).trimmed());
     }
-    QHash<QString, quint64> bytes;
-    for (const QString &path : paths) {
+    ++m_unitRound;
+    char buffer[64];
+    for (const auto &[path, application] : std::as_const(applications).asKeyValueRange()) {
         const QString folder = m_sys + "/fs/cgroup"_L1 + path;
+        const QByteArray idle = QFile::encodeName(folder + "/cpu.idle"_L1);
+        const QByteArray freeze = QFile::encodeName(folder + "/cgroup.freeze"_L1);
+        Unit &known = m_units[path];
+        known.round = m_unitRound;
         UnitSample unit;
-        unit.efficient = Files::number(folder + "/cpu.idle"_L1) == 1;
-        unit.frozen = Files::number(folder + "/cgroup.freeze"_L1) == 1;
-        if (QFile::exists(folder + "/io.stat"_L1)) {
-            quint64 total = 0;
+        unit.efficient = known.idle.read(idle.constData(), buffer).trimmed() == "1";
+        unit.frozen = known.freeze.read(freeze.constData(), buffer).trimmed() == "1";
+        std::optional<quint64> bytes;
+        if (unknown.contains(application) && QFile::exists(folder + "/io.stat"_L1)) {
+            bytes = 0;
             // 259:3 rbytes=1 wbytes=2 rios=… Also has compressed memory, which is not a disk.
             for (const QByteArray &line : Files::read(folder + "/io.stat"_L1).split('\n')) {
                 const QList<QByteArray> fields = line.split(' ');
                 for (const QByteArray &field : numbers.contains(fields.first()) ? fields.sliced(1) : QList<QByteArray>()) {
                     if (field.startsWith("rbytes=") || field.startsWith("wbytes=")) {
-                        total += field.sliced(7).toULongLong();
+                        *bytes += field.sliced(7).toULongLong();
                     }
                 }
             }
-            bytes.insert(path, total);
-            const auto before = m_unitBytes.constFind(path);
-            unit.disk = before == m_unitBytes.cend() ? 0 : rate(total, *before, elapsed);
+            unit.disk = known.bytes ? rate(*bytes, *known.bytes, elapsed) : 0;
         }
+        known.bytes = bytes;
         snapshot.units.insert(path, unit);
     }
-    m_unitBytes = bytes;
+    std::erase_if(m_units, [this](const auto &entry) {
+        return entry.second.round != m_unitRound;
+    });
 }

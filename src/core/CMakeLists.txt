@@ -6,6 +6,7 @@ add_library(taskmanager_core STATIC
     files.cpp
     hardwarenames.cpp
     historymodel.cpp
+    keptfile.cpp
     networkusage.cpp
     nvidia.cpp
     packages.cpp

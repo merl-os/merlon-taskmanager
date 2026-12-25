@@ -20,6 +20,16 @@ struct Utilization {
     unsigned int gpu;
     unsigned int memory;
 };
+/** What each part of the card does, in one go. The first ones are 3D, its memory and video, in either direction. */
+struct States {
+    unsigned int flags;
+    struct {
+        unsigned int present;
+        unsigned int percentage;
+        unsigned int increaseThreshold;
+        unsigned int decreaseThreshold;
+    } parts[8];
+};
 struct Memory {
     unsigned long long total;
     unsigned long long free;
@@ -65,6 +75,7 @@ using HandleByIndex = Result (*)(unsigned int, Handle *);
 using Name = Result (*)(Handle, char *, unsigned int);
 using Pci = Result (*)(Handle, PciInfo *);
 using GetUtilization = Result (*)(Handle, Utilization *);
+using GetStates = Result (*)(Handle, States *);
 using GetCodec = Result (*)(Handle, unsigned int *, unsigned int *);
 using GetMemory = Result (*)(Handle, Memory *);
 using GetMemory2 = Result (*)(Handle, Memory2 *);
@@ -82,6 +93,7 @@ struct Api {
     Name name;
     Pci pci;
     GetUtilization utilization;
+    GetStates states;
     GetCodec encoder;
     GetCodec decoder;
     GetMemory memory;
@@ -146,6 +158,7 @@ bool Nvidia::load()
     const bool complete = find(nvml.init, "nvmlInit_v2") && find(nvml.shutdown, "nvmlShutdown") && find(nvml.count, "nvmlDeviceGetCount_v2")
         && find(nvml.handle, "nvmlDeviceGetHandleByIndex_v2") && find(nvml.name, "nvmlDeviceGetName") && find(nvml.pci, "nvmlDeviceGetPciInfo_v3")
         && find(nvml.utilization, "nvmlDeviceGetUtilizationRates") && find(nvml.memory, "nvmlDeviceGetMemoryInfo");
+    find(nvml.states, "nvmlDeviceGetDynamicPstatesInfo");
     find(nvml.memory2, "nvmlDeviceGetMemoryInfo_v2");
     find(nvml.driverVersion, "nvmlSystemGetDriverVersion");
     find(nvml.encoder, "nvmlDeviceGetEncoderUtilization");
@@ -183,7 +196,7 @@ bool Nvidia::load()
     return true;
 }
 
-void Nvidia::read(Snapshot &snapshot)
+void Nvidia::read(Snapshot &snapshot, bool power)
 {
     if (!load()) {
         return;
@@ -200,13 +213,22 @@ void Nvidia::read(Snapshot &snapshot)
             snapshot.gpus.append(gpu);
             continue;
         }
+        // It costs half of what asking for each thing does. Asking for those of video is only worth it if there is any.
+        States states = {};
         Utilization utilization = {};
-        if (nvml.utilization(card.device, &utilization) == s_success) {
+        bool video = true;
+        if (nvml.states && nvml.states(card.device, &states) == s_success && states.parts[0].present && states.parts[2].present) {
+            gpu.engines[GpuSample::Graphics] = states.parts[0].percentage / 100.0;
+            gpu.engines[GpuSample::MemoryBus] = states.parts[1].percentage / 100.0;
+            video = states.parts[2].percentage > 0;
+        } else if (nvml.utilization(card.device, &utilization) == s_success) {
             gpu.engines[GpuSample::Graphics] = utilization.gpu / 100.0;
             gpu.engines[GpuSample::MemoryBus] = utilization.memory / 100.0;
         }
-        gpu.engines[GpuSample::Encoder] = codec(nvml.encoder, card.device);
-        gpu.engines[GpuSample::Decoder] = codec(nvml.decoder, card.device);
+        if (video) {
+            gpu.engines[GpuSample::Encoder] = codec(nvml.encoder, card.device);
+            gpu.engines[GpuSample::Decoder] = codec(nvml.decoder, card.device);
+        }
         Memory memory = {};
         Memory2 memory2;
         if (nvml.memory2 && nvml.memory2(card.device, &memory2) == s_success) {
@@ -218,23 +240,41 @@ void Nvidia::read(Snapshot &snapshot)
             gpu.usedMemory = memory.used;
             card.sample.memory = memory.total;
         }
+        if (snapshot.brief) {
+            snapshot.gpus.append(gpu);
+            continue;
+        }
         unsigned int value = 0;
         gpu.temperature = nvml.temperature && nvml.temperature(card.device, 0, &value) == s_success ? value : 0;
-        gpu.power = nvml.power && nvml.power(card.device, &value) == s_success ? value / 1000.0 : 0;
+        card.sample.temperature = gpu.temperature;
+        if (power) {
+            gpu.power = nvml.power && nvml.power(card.device, &value) == s_success ? value / 1000.0 : 0;
+            card.sample.power = gpu.power;
+        }
 
-        for (const GetProcesses function : {nvml.graphicsProcesses, nvml.computeProcesses}) {
-            const auto entries = !function ? std::vector<ProcessMemory>() : list<ProcessMemory>([&](ProcessMemory *data, unsigned int *count) {
-                return function(card.device, count, data);
-            });
-            for (const ProcessMemory &entry : entries) {
-                ProcessSample *process = processes.value(entry.pid);
-                if (process && entry.used != s_notAvailable) {
+        // The lists of processes do not change much: one in each reading, but for the first ones.
+        const GetProcesses lists[] = {nvml.graphicsProcesses, nvml.computeProcesses};
+        for (int i = 0; i < 2; ++i) {
+            if (lists[i] && (card.readings < 2 || card.readings % 2 == i)) {
+                card.memory[i].clear();
+                const auto entries = list<ProcessMemory>([&](ProcessMemory *data, unsigned int *count) {
+                    return lists[i](card.device, count, data);
+                });
+                for (const ProcessMemory &entry : entries) {
+                    if (entry.used != s_notAvailable) {
+                        card.memory[i].insert(entry.pid, entry.used);
+                    }
+                }
+            }
+            for (const auto &[pid, used] : std::as_const(card.memory[i]).asKeyValueRange()) {
+                if (ProcessSample *process = processes.value(pid)) {
                     // The same process may be in both lists, with the same figure.
-                    process->gpuMemory = std::max<qint64>(process->gpuMemory, entry.used);
+                    process->gpuMemory = std::max(process->gpuMemory, used);
                     process->gpuIndex = index;
                 }
             }
         }
+        ++card.readings;
         const auto uses =
             !nvml.processUtilization ? std::vector<ProcessUtilization>() : list<ProcessUtilization>([&](ProcessUtilization *data, unsigned int *count) {
                 return nvml.processUtilization(card.device, data, count, card.lastSeen);

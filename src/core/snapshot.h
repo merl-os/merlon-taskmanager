@@ -185,6 +185,11 @@ struct UserSample {
 
 struct Snapshot {
     double interval = 0; ///< seconds since the previous one; 0 in the first, which has no rates
+    /**
+     * Taken while the window is not on screen: only what goes in the graphs and the history. Of the
+     * processes there are just those that have used the network, with that and their control group.
+     */
+    bool brief = false;
     QList<ProcessSample> processes;
     QHash<QString, UnitSample> units; ///< by path of the control group
     CpuSample cpu;

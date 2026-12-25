@@ -6,6 +6,7 @@
 #include "windowframe.h"
 
 #include <KLocalizedQmlContext>
+#include <QEvent>
 #include <QQuickWindow>
 
 using namespace Qt::StringLiterals;
@@ -63,6 +64,7 @@ Application::Application(QObject *parent)
     connect(m_sampler, &Sampler::sampled, &m_performance, &Performance::setSnapshot);
     connect(m_sampler, &Sampler::sampled, &m_tray, &Tray::setSnapshot);
     connect(&m_pace, &Pace::intervalChanged, m_sampler, &Sampler::setInterval);
+    connect(&m_pace, &Pace::powerShownChanged, m_sampler, &Sampler::setPowerShown);
     connect(&m_pace, &Pace::refresh, m_sampler, &Sampler::sample);
     connect(&m_health, &DiskHealth::changed, &m_performance, [this] {
         m_performance.setHealth(m_health.states());
@@ -72,6 +74,9 @@ Application::Application(QObject *parent)
 
 Application::~Application()
 {
+    if (QQuickWindow *window = this->window()) {
+        window->removeEventFilter(this); // it goes after what the filter uses
+    }
     // In its thread, and while that one still has events: it has a program to stop.
     const auto stop = [this] {
         delete m_sampler;
@@ -87,18 +92,43 @@ Application::~Application()
 
 bool Application::load()
 {
+    // The picture where Qt puts all the icons together is as large as the window, or twice, and in memory
+    // it is 16 MB or more. Here there are only a few dozens, and small.
+    static constexpr const char *sizes[] = {"QSG_ATLAS_WIDTH", "QSG_ATLAS_HEIGHT"};
+    for (const char *size : sizes) {
+        qputenv(size, "1024");
+    }
     m_engine.loadFromModule("org.taskmanager.ui", "Main");
     if (m_engine.rootObjects().isEmpty()) {
         return false;
     }
+    // Once it is made, what is started from here does not have to inherit it.
+    connect(window(), &QQuickWindow::sceneGraphInitialized, this, [] {
+        for (const char *size : sizes) {
+            qunsetenv(size);
+        }
+    });
     const auto update = [this] {
         m_processes.setWindows(m_windows.windows(), m_windows.isAvailable());
         m_users.setWindows(m_windows.windows(), m_windows.isAvailable());
     };
     connect(&m_windows, &WindowList::changed, this, update);
     update();
+    window()->installEventFilter(this);
     m_thread.start();
     return true;
+}
+
+bool Application::eventFilter(QObject *object, QEvent *event)
+{
+    // KWin says so when it is minimised or in another virtual desktop, and nobody needs it when it is hidden.
+    if (event->type() == QEvent::Expose) {
+        const bool exposed = static_cast<QWindow *>(object)->isExposed();
+        QMetaObject::invokeMethod(m_sampler, [sampler = m_sampler, exposed] {
+            sampler->setWatched(exposed);
+        });
+    }
+    return QObject::eventFilter(object, event);
 }
 
 QQuickWindow *Application::window() const
