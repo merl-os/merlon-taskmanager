@@ -5,6 +5,8 @@
 #include <QFile>
 #include <QFileInfo>
 
+#include <charconv>
+
 #include <dirent.h>
 #include <sched.h>
 #include <sys/stat.h>
@@ -18,31 +20,81 @@ constexpr quint64 s_kernelThread = 0x00200000; // PF_KTHREAD
 /** A process changes its name, user and command line soon after it is born. */
 constexpr int s_settledAfter = 3;
 
-/** Fills in what it has read and written. @return how much of it was on disk */
-std::optional<quint64> readIo(const QString &folder, ProcessSample &sample)
+/** What seldom changes is looked at once in so many readings, in each one that of some processes. */
+constexpr quint64 s_checkEvery = 8;
+
+/** Where each figure of "stat" is, from what goes after the name. */
+enum Field {
+    Parent = 1,
+    Flags = 6,
+    MinorFaults = 7,
+    MajorFaults = 9,
+    UserTime = 11,
+    KernelTime = 12,
+    Niceness = 16,
+    Threads = 17,
+    StartTime = 19,
+    VirtualMemory = 20,
+    ResidentMemory = 21,
+    Policy = 38,
+    FieldCount,
+};
+
+/** Takes the next word of a text away from it. */
+QByteArrayView nextWord(QByteArrayView &text)
 {
-    const QByteArray io = Files::read(folder + "/io"_L1);
+    qsizetype start = 0;
+    while (start < text.size() && (text[start] == ' ' || text[start] == '\n')) {
+        ++start;
+    }
+    qsizetype end = start;
+    while (end < text.size() && text[end] != ' ' && text[end] != '\n') {
+        ++end;
+    }
+    const QByteArrayView word = text.sliced(start, end - start);
+    text = text.sliced(end);
+    return word;
+}
+
+/** Those below zero come out right when they are turned into a number with sign. */
+quint64 number(QByteArrayView word)
+{
+    const bool negative = word.startsWith('-');
+    quint64 result = 0;
+    for (const char digit : negative ? word.sliced(1) : word) {
+        if (digit < '0' || digit > '9') {
+            break;
+        }
+        result = result * 10 + (digit - '0');
+    }
+    return negative ? -result : result;
+}
+
+/** Fills in what it has read and written. @return how much of it was on disk */
+std::optional<quint64> parseIo(QByteArrayView io, ProcessSample &sample)
+{
     if (io.isEmpty()) {
         return {};
     }
     quint64 disk = 0;
-    for (const QByteArray &line : io.split('\n')) {
-        const qsizetype colon = line.indexOf(':');
-        const QByteArrayView name = QByteArrayView(line).first(std::max<qsizetype>(0, colon));
-        const quint64 value = line.sliced(colon + 1).trimmed().toULongLong();
-        if (name == "read_bytes" || name == "write_bytes") {
+    while (true) {
+        const QByteArrayView name = nextWord(io);
+        if (name.isEmpty()) {
+            return disk;
+        }
+        const quint64 value = number(nextWord(io));
+        if (name == "read_bytes:" || name == "write_bytes:") {
             disk += value;
-        } else if (name == "syscr") {
+        } else if (name == "syscr:") {
             sample.reads = value;
-        } else if (name == "syscw") {
+        } else if (name == "syscw:") {
             sample.writes = value;
-        } else if (name == "rchar") {
+        } else if (name == "rchar:") {
             sample.readBytes = value;
-        } else if (name == "wchar") {
+        } else if (name == "wchar:") {
             sample.writtenBytes = value;
         }
     }
-    return disk;
 }
 
 /** From the header of the program, as in elf.h. */
@@ -77,7 +129,50 @@ QString baseName(const QString &path)
 
 ProcessReader::ProcessReader(const QString &root)
     : m_root(root)
+    , m_folder(QFile::encodeName(root) + '/')
 {
+}
+
+const char *ProcessReader::path(qint64 pid, const char *file)
+{
+    char digits[24];
+    const auto end = std::to_chars(digits, digits + sizeof digits, pid).ptr;
+    m_path.resize(0); // which keeps its room, unlike clear()
+    m_path.append(m_folder).append(digits, end - digits).append(file);
+    return m_path.constData();
+}
+
+QString ProcessReader::controlGroup(qint64 pid)
+{
+    // "0::/path": the only line with the version of control groups that systemd uses.
+    return Files::line(m_root + u'/' + QString::number(pid) + "/cgroup"_L1).section(u"::"_s, 1).section(u'\n', 0, 0);
+}
+
+void ProcessReader::closeFiles()
+{
+    for (auto &[pid, known] : m_known) {
+        known.stat.close();
+        known.io.close();
+        known.handles.close();
+    }
+}
+
+void ProcessReader::readMemory(qint64 pid, ProcessSample &sample)
+{
+    static const qint64 page = sysconf(_SC_PAGESIZE);
+    const QByteArray statm = Files::read(m_root + u'/' + QString::number(pid) + "/statm"_L1);
+    QByteArrayView rest = statm;
+    quint64 fields[6] = {};
+    for (quint64 &field : fields) {
+        const QByteArrayView word = nextWord(rest);
+        if (word.isEmpty()) {
+            return;
+        }
+        field = number(word);
+    }
+    sample.sharedMemory = qint64(fields[2]) * page;
+    sample.memory = std::max(0LL, qint64(fields[1]) * page - sample.sharedMemory);
+    sample.committed = qint64(fields[5]) * page;
 }
 
 void ProcessReader::readIdentity(const QString &folder, ProcessSample &sample) const
@@ -122,72 +217,87 @@ void ProcessReader::readIdentity(const QString &folder, ProcessSample &sample) c
 QList<ProcessSample> ProcessReader::read(double elapsed, int cores)
 {
     static const double hertz = sysconf(_SC_CLK_TCK);
-    static const qint64 page = sysconf(_SC_PAGESIZE);
     ++m_round;
     QList<ProcessSample> result;
-    DIR *directory = opendir(QFile::encodeName(m_root).constData());
+    DIR *directory = opendir(m_folder.constData());
     if (!directory) {
         return result;
     }
+    result.reserve(m_known.size() + 16);
+    char buffer[4096];
     while (const dirent *entry = readdir(directory)) {
         if (entry->d_name[0] < '0' || entry->d_name[0] > '9') {
             continue;
         }
         const qint64 pid = atoll(entry->d_name);
-        const QString folder = m_root + u'/' + QString::number(pid);
+        Known &known = m_known[pid];
         // The name goes in parentheses and may contain anything, also more parentheses.
-        const QByteArray stat = Files::read(folder + "/stat"_L1);
+        const QByteArrayView stat = known.stat.read(path(pid, "/stat"), buffer);
         const qsizetype open = stat.indexOf('(');
         const qsizetype close = stat.lastIndexOf(')');
         if (open < 0 || close < open) {
             continue; // it has just ended
         }
-        const QList<QByteArray> fields = stat.sliced(close + 1).simplified().split(' ');
-        if (fields.size() < 20) {
+        QByteArrayView rest = stat.sliced(close + 1);
+        const bool stopped = rest.startsWith(" T");
+        quint64 fields[FieldCount] = {};
+        int count = 0;
+        for (QByteArrayView word = nextWord(rest); count < FieldCount && !word.isEmpty(); word = nextWord(rest)) {
+            fields[count++] = number(word);
+        }
+        if (count <= StartTime) {
             continue;
         }
-        const quint64 startTime = fields[19].toULongLong();
-        const quint64 ticks = fields[11].toULongLong() + fields[12].toULongLong();
-        const QString name = QString::fromUtf8(stat.sliced(open + 1, close - open - 1));
+        const QByteArrayView name = stat.sliced(open + 1, close - open - 1);
+        const quint64 startTime = fields[StartTime];
+        const quint64 ticks = fields[UserTime] + fields[KernelTime];
 
-        Known &known = m_known[pid];
         const bool isNew = known.readings == 0 || known.sample.startTime != startTime;
         if (isNew) {
+            // Nothing of the previous one with that pid, but for the file that has just been opened.
+            KeptFile file = std::move(known.stat);
             known = {};
+            known.stat = std::move(file);
         }
+        const bool settled = known.readings >= s_settledAfter;
+        const bool due = !settled || (m_round + pid) % s_checkEvery == 0;
         ProcessSample &sample = known.sample;
         sample.pid = pid;
-        sample.parent = fields[1].toLongLong();
+        sample.parent = fields[Parent];
         sample.startTime = startTime;
-        sample.kernel = fields[6].toULongLong() & s_kernelThread;
-        sample.stopped = fields[0] == "T";
-        sample.niceness = fields[16].toInt();
-        sample.threads = fields[17].toInt();
-        const int policy = fields.size() > 38 ? fields[38].toInt() : SCHED_OTHER;
-        sample.realTime = policy == SCHED_FIFO || policy == SCHED_RR;
+        sample.kernel = fields[Flags] & s_kernelThread;
+        sample.stopped = stopped;
+        sample.niceness = int(fields[Niceness]);
+        sample.threads = int(fields[Threads]);
+        sample.realTime = fields[Policy] == SCHED_FIFO || fields[Policy] == SCHED_RR;
         sample.cpuTime = ticks * 1000 / hertz;
-        const qint64 faults = fields[7].toLongLong() + fields[9].toLongLong();
+        const qint64 faults = fields[MinorFaults] + fields[MajorFaults];
         sample.newPageFaults = isNew ? 0 : faults - sample.pageFaults;
         sample.pageFaults = faults;
-        if (known.readings < s_settledAfter || !sample.name.startsWith(name)) {
-            sample.name = name;
-            readIdentity(folder, sample);
+        if (!settled || name != known.name) {
+            known.name = name.toByteArray();
+            sample.name = QString::fromUtf8(name);
+            readIdentity(m_root + u'/' + QString::number(pid), sample);
         }
+        std::optional<quint64> bytes;
         if (!sample.kernel) {
-            // "0::/path": the only line with the version of control groups that systemd uses.
-            sample.cgroup = Files::line(folder + "/cgroup"_L1).section(u"::"_s, 1).section(u'\n', 0, 0);
-            const QList<QByteArray> statm = Files::read(folder + "/statm"_L1).split(' ');
-            if (statm.size() > 5) {
-                sample.sharedMemory = statm[2].toLongLong() * page;
-                sample.memory = std::max(0LL, statm[1].toLongLong() * page - sample.sharedMemory);
-                sample.committed = statm[5].toLongLong() * page;
+            if (due) {
+                sample.cgroup = controlGroup(pid);
             }
-            // Since Linux 6.2 its size is how many there are inside, which saves counting them.
-            struct stat status = {};
-            sample.handles = ::stat(QFile::encodeName(folder + "/fd"_L1).constData(), &status) == 0 ? status.st_size : 0;
+            // The rest of its memory does not change without any of these.
+            const std::array space{fields[VirtualMemory], fields[ResidentMemory], fields[MinorFaults], fields[MajorFaults]};
+            if (due || space != known.space) {
+                readMemory(pid, sample);
+                known.space = space;
+            }
+            // Those of other users do not let us, and seldom change their mind.
+            if (due || known.bytes) {
+                bytes = parseIo(known.io.read(path(pid, "/io"), buffer), sample);
+                // Since Linux 6.2 its size is how many there are inside, which saves counting them.
+                sample.handles = known.handles.sizeOfFolder(path(pid, "/fd")).value_or(0);
+            }
         }
 
-        const std::optional<quint64> bytes = sample.kernel ? std::nullopt : readIo(folder, sample);
         const bool rates = !isNew && elapsed > 0;
         sample.cpu = rates && ticks > known.ticks ? std::min(1.0, (ticks - known.ticks) / (hertz * elapsed * std::max(1, cores))) : 0;
         sample.disk.reset();
@@ -201,8 +311,8 @@ QList<ProcessSample> ProcessReader::read(double elapsed, int cores)
         result.append(sample);
     }
     closedir(directory);
-    m_known.removeIf([this](const auto &entry) {
-        return entry.value().round != m_round;
+    std::erase_if(m_known, [this](const auto &entry) {
+        return entry.second.round != m_round;
     });
     return result;
 }

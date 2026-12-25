@@ -17,6 +17,9 @@ int TableModel::compareNames(const QString &a, const QString &b)
 
 void TableModel::setSnapshot(const SnapshotPtr &snapshot)
 {
+    if (snapshot->brief) {
+        return; // nobody sees the table, and there is nothing to put in it
+    }
     if (m_frozen) {
         m_pending = snapshot;
         return;

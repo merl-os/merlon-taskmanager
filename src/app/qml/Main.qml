@@ -21,7 +21,7 @@ Window {
         page = name;
         if (part) {
             title.searchText = ""; // it could be hiding it
-            pages[name].open?.(part);
+            pages[name].item.open?.(part);
         }
     }
 
@@ -69,6 +69,7 @@ Window {
     // What is chosen in "Settings".
     Binding { target: Appearance; property: "theme"; value: Options.theme }
     Binding { target: Pace; property: "interval"; value: Options.interval }
+    Binding { target: Pace; property: "powerShown"; value: window.page === "performance" && performance.item?.current?.kind === Resource.Gpu }
     Binding { target: Windows; property: "keepAbove"; value: Options.keepAbove }
     Binding { target: Users; property: "accountNames"; value: Options.accountNames }
     Binding { target: Details; property: "accountNames"; value: Options.accountNames }
@@ -183,68 +184,83 @@ Window {
             border.color: Look.line
             clip: true
 
-            ProcessesPage {
+            Page {
                 id: processes
                 anchors.fill: parent
                 anchors.margins: 1
-                visible: window.page === "processes"
-                runDialog: run
-                confirmDialog: confirm
-                onOpened: where => window.open(where)
+                open: window.page === "processes"
+                sourceComponent: ProcessesPage {
+                    runDialog: run
+                    confirmDialog: confirm
+                    onOpened: where => window.open(where)
+                }
             }
-            PerformancePage {
+            Page {
                 id: performance
                 anchors.fill: parent
                 anchors.margins: 1
-                visible: window.page === "performance"
-                runDialog: run
+                open: window.page === "performance"
+                sourceComponent: PerformancePage {
+                    runDialog: run
+                }
             }
-            HistoryPage {
+            Page {
                 id: history
                 anchors.fill: parent
                 anchors.margins: 1
-                visible: window.page === "history"
-                runDialog: run
-                confirmDialog: confirm
+                open: window.page === "history"
+                sourceComponent: HistoryPage {
+                    runDialog: run
+                    confirmDialog: confirm
+                }
             }
-            StartupPage {
+            Page {
                 id: startup
                 anchors.fill: parent
                 anchors.margins: 1
-                visible: window.page === "startup"
+                open: window.page === "startup"
+                sourceComponent: StartupPage {}
             }
-            UsersPage {
+            Page {
                 id: users
                 anchors.fill: parent
                 anchors.margins: 1
-                visible: window.page === "users"
-                runDialog: run
-                confirmDialog: confirm
-                onOpened: where => window.open(where)
+                open: window.page === "users"
+                sourceComponent: UsersPage {
+                    runDialog: run
+                    confirmDialog: confirm
+                    onOpened: where => window.open(where)
+                }
             }
-            DetailsPage {
+            Page {
                 id: details
                 anchors.fill: parent
                 anchors.margins: 1
-                visible: window.page === "details"
-                runDialog: run
-                confirmDialog: confirm
-                onOpened: where => window.open(where)
+                open: window.page === "details"
+                sourceComponent: DetailsPage {
+                    runDialog: run
+                    confirmDialog: confirm
+                    onOpened: where => window.open(where)
+                }
             }
-            ServicesPage {
+            Page {
                 id: services
                 anchors.fill: parent
                 anchors.margins: 1
-                visible: window.page === "services"
-                runDialog: run
-                confirmDialog: confirm
-                onOpened: where => window.open(where)
+                open: window.page === "services"
+                sourceComponent: ServicesPage {
+                    runDialog: run
+                    confirmDialog: confirm
+                    onOpened: where => window.open(where)
+                }
             }
-            SettingsPage {
+            Page {
                 id: settings
                 anchors.fill: parent
-                visible: window.page === "settings"
-                pages: rail.pages
+                open: window.page === "settings"
+                sourceComponent: SettingsPage {
+                    pages: rail.pages
+                }
             }
         }
 

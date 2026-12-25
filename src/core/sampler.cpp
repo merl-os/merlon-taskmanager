@@ -1,13 +1,11 @@
 #include "sampler.h"
 
-#include "controlgroup.h"
 #include "networkusage.h"
 #include "nvidia.h"
 #include "processreader.h"
 #include "sessions.h"
 #include "systemreader.h"
 
-#include <QSet>
 #include <QTimer>
 
 #include <chrono>
@@ -30,8 +28,13 @@ void Sampler::start()
     m_timer = new QTimer(this);
     m_timer->setTimerType(Qt::PreciseTimer);
     connect(m_timer, &QTimer::timeout, this, &Sampler::sample);
+    sampleTwice();
+}
+
+void Sampler::sampleTwice()
+{
     sample();
-    // The first reading has no rates: the second one does not need to wait so long.
+    // The first reading has no rates, or only those of a long time: the second one does not need to wait so long.
     QTimer::singleShot(300, this, [this] {
         sample();
         setInterval(m_interval);
@@ -51,6 +54,28 @@ void Sampler::setInterval(int milliseconds)
     }
 }
 
+void Sampler::setWatched(bool watched)
+{
+    if (watched == m_watched) {
+        return;
+    }
+    m_watched = watched;
+    if (!m_timer) {
+        return;
+    }
+    if (!watched) {
+        m_processes->closeFiles();
+        m_system->closeFiles();
+    } else if (m_interval > 0) {
+        sampleTwice();
+    }
+}
+
+void Sampler::setPowerShown(bool shown)
+{
+    m_powerShown = shown;
+}
+
 void Sampler::sample()
 {
     const qint64 now = std::chrono::steady_clock::now().time_since_epoch().count();
@@ -59,26 +84,50 @@ void Sampler::sample()
 
     auto snapshot = std::make_shared<Snapshot>();
     snapshot->interval = elapsed;
+    snapshot->brief = !m_watched;
     m_system->read(*snapshot, elapsed);
-    snapshot->processes = m_processes->read(elapsed, m_system->cores());
-    const QHash<qint64, double> network = m_network->rates();
-    const QHash<qint64, qint64> networkBytes = m_network->take();
-    QSet<QString> units;
-    for (ProcessSample &process : snapshot->processes) {
-        process.network = network.value(process.pid);
-        process.networkBytes = networkBytes.value(process.pid);
-        snapshot->cpu.processes += process.kernel ? 0 : 1;
-        snapshot->cpu.threads += process.threads;
-        const QString path = ControlGroup::parse(process.cgroup).path;
-        if (!path.isEmpty()) {
-            units.insert(path);
-        }
+    if (m_watched) {
+        readProcesses(*snapshot, now);
+    } else {
+        readTraffic(*snapshot);
     }
-    m_system->readUnits(*snapshot, units.values(), elapsed);
-    m_nvidia->read(*snapshot);
-    if (m_round++ % 3 == 0) {
+    m_nvidia->read(*snapshot, m_powerShown);
+    if (m_round++ % 3 == 0 && m_watched) {
         m_users = Sessions::read();
     }
     snapshot->users = m_users;
     Q_EMIT sampled(snapshot);
+}
+
+void Sampler::readProcesses(Snapshot &snapshot, qint64 now)
+{
+    const double elapsed = m_lastProcesses > 0 ? (now - m_lastProcesses) / 1e9 : 0;
+    m_lastProcesses = now;
+    snapshot.processes = m_processes->read(elapsed, m_system->cores());
+    const QHash<qint64, double> network = m_network->rates();
+    const QHash<qint64, qint64> networkBytes = m_network->take();
+    for (ProcessSample &process : snapshot.processes) {
+        process.network = network.value(process.pid);
+        process.networkBytes = networkBytes.value(process.pid);
+        snapshot.cpu.processes += process.kernel ? 0 : 1;
+        snapshot.cpu.threads += process.threads;
+    }
+    m_processCount = snapshot.cpu.processes;
+    m_threadCount = snapshot.cpu.threads;
+    m_system->readUnits(snapshot, elapsed);
+}
+
+void Sampler::readTraffic(Snapshot &snapshot)
+{
+    for (const auto &[pid, bytes] : m_network->take().asKeyValueRange()) {
+        if (bytes > 0) {
+            ProcessSample process;
+            process.pid = pid;
+            process.networkBytes = bytes;
+            process.cgroup = m_processes->controlGroup(pid);
+            snapshot.processes.append(process);
+        }
+    }
+    snapshot.cpu.processes = m_processCount;
+    snapshot.cpu.threads = m_threadCount;
 }

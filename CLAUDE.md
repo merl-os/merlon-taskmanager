@@ -27,12 +27,15 @@ once. The tray icon and hiding the window are only tested with `SANDBOX_APPS=kde
   `TableModel` is the base of every table (sorting, filter, selection): `ProcessModel` (Processes and Users),
   `DetailsModel`, `ServicesModel`, `StartupModel` and `HistoryModel`. One that is not on screen has `active` set
   to false and does no work.
+- `KeptFile` keeps open the files of `/proc` and `/sys` that are read in every reading, which is most of what a
+  reading costs. What seldom changes is not looked at every time: see `s_checkEvery` and `s_probeEvery`.
 - Only `TaskActions` (processes and sessions), `Services` (services) and `Startup` (`~/.config/autostart`)
   change anything.
 - `src/app`: `Application` ties everything together and hands it to QML as `org.taskmanager.core`; the `.qml` files
   are `org.taskmanager.ui`. Colours and sizes are in `Look.qml`.
 - `Options.qml` stores what is chosen in Settings, and `Main.qml` takes it where it belongs with `Binding`:
   `Appearance` (theme), `Pace` (how often to read), `Windows` (always on top), the models…
+- `Page.qml` makes each page the first time it is opened, not before: in `Main.qml`, what is inside is its `item`.
 - `Table.qml` is the table of every page; each page sets its columns and menus. What the user chooses is stored
   with the `settings` prefix; that of Processes is empty and stays that way.
 - `data/systemd`: the timer that measures startup where Merlon Defender is missing.
@@ -49,6 +52,9 @@ once. The tray icon and hiding the window are only tested with `SANDBOX_APPS=kde
 - The control panel opens pages with addresses such as `taskmanager:performance/cpu` (in its
   `src/app/taskmanager.cpp`): if you rename a page, rename it there too.
 - Wayland does not tell a program that it has been minimised: we know from the list of windows.
+- KWin does tell when the window cannot be seen (minimised, hidden or in another virtual desktop, not just covered):
+  it is no longer exposed. Then the snapshots are `brief`: what goes in the graphs, the tray and the history, without
+  the processes. Whoever takes a snapshot has to look at that.
 - Do not start over D-Bus anything that is not already running (`setAutoStartService(false)`).
 - **Ending processes.** In tests, only those created by the test itself, checking the PID right before.
   `sandbox.sh` has its own list of processes, but with `SANDBOX_REAL=1` (`shots.sh` and `usage.sh`) you see the
@@ -66,7 +72,7 @@ once. The tray icon and hiding the window are only tested with `SANDBOX_APPS=kde
   not active.
 - Table rows are recycled and, while they wait, `row.model` holds nothing: `?? value`.
 - NVIDIA: the first version of `nvmlDeviceGetMemoryInfo` counts as used what the driver reserves. Do not wake up a
-  suspended GPU to read it.
+  suspended GPU to read it. Its power takes longer to read than all the rest: only while it is on screen.
 - `QT_FORCE_STDERR_LOGGING=1` shows the messages in a terminal.
 
 ## Conventions

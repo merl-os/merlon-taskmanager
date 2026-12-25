@@ -172,7 +172,7 @@ void HistoryModel::setSnapshot(const SnapshotPtr &snapshot)
         }
     }
     rollNetwork();
-    m_fresh = true;
+    m_fresh |= !snapshot->brief;
     TableModel::setSnapshot(snapshot);
 }
 
