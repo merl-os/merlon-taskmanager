@@ -12,8 +12,8 @@ with the [Merlon Control Panel](https://github.com/merl-os/merlon-control-panel)
 
 - **Processes.** Apps, background processes and system processes, grouped as in Windows, with the CPU,
   memory, disk, network and GPU use of each one. Sort, choose and resize columns, search by name or PID,
-  show values as percentages, end a task, efficiency mode, bring to front, open the file location. Hold
-  `Ctrl` to pause the list.
+  show values as percentages, end a task, set the priority of an app, send it a signal, bring to front, open
+  the file location. Hold `Ctrl` to pause the list.
 - **Performance.** One-minute graphs of the CPU (overall or per processor, with kernel times), the memory
   and what it is made of, each disk and its health, each network and the GPU. Each one links to the page
   of the control panel that says more about it.
@@ -22,12 +22,11 @@ with the [Merlon Control Panel](https://github.com/merl-os/merlon-control-panel)
   open and the last BIOS time. Enable, disable, add an app (with the KDE dialog) and remove it.
 - **Users.** What each signed-in user is using and, when expanded, their apps. Disconnect and sign out.
 - **Details.** Every process, one by one, with 28 columns to choose from. End the process or its tree,
-  set its priority and affinity, go to its service.
+  set its priority and affinity, send it a signal, go to its service.
 - **Services.** Those of the system and of the user: start, stop, restart, go to details.
 - **Run new task**, also as administrator.
 - **Settings.** Light, dark or system theme; start page; update speed (`F5` updates right away); always on
-  top, minimise on use, hide when minimised; full account name, history for all processes, and ask
-  before turning efficiency mode on.
+  top, minimise on use, hide when minimised; full account name and history for all processes.
 
 While it is open, an icon next to the clock shows the CPU use. The interface is in English and Spanish.
 
@@ -72,8 +71,14 @@ of Flatpak apps is counted. Until you first sign in with one of the two, the imp
   mean keeping `ksgrd_network_helper` running, which uses about 6% of a core.
 - The history has no “Notifications” column: nothing on Linux keeps that count.
 - The GPU column is shown from the start; Windows makes you turn it on.
-- Efficiency mode applies to the whole app and not to a single process: that is how systemd does it, and how it
-  can be turned off without a password. It lasts until the app is closed.
+- There is no “Efficiency mode”: it is the “Lowest” of the priorities that an app can have against the others. With
+  it, an app only gets the CPU time that nobody else wants. Unlike in Windows, that does not save power: with a
+  free processor, any priority goes at full speed.
+- That priority is the CPU and disk weight of the systemd units of the app (idle, 10, 33, 100, 300 and 1000, from
+  Lowest to High). It does not need a password, and lasts until the app is closed or, if it is a service, until
+  you sign out. The weight of a disk only counts if its scheduler is BFQ. The “Status” column shows it when it is
+  not the normal one, whoever has set it.
+- “Send signal” is not in Windows.
 - The disk use of system services is that of the whole service. Only the administrator can read that of each
   process; where it is unknown you see “—”.
 - “Publisher” is whoever made the RPM package, and the description of a process is that of its package.
@@ -85,7 +90,9 @@ of Flatpak apps is counted. Until you first sign in with one of the two, the imp
 - Disabling a startup app of the system only affects this user: it is done with a copy in
   `~/.config/autostart`, which goes away when you enable it again.
 - “Disconnect” locks the session, which stays open: it is the closest thing there is.
-- The priority is the “nice” value (from Low, 19, to Realtime, −20). Raising it asks for the password.
+- The priority in Details is the “nice” value (from Low, 19, to Realtime, −20). Raising it asks for the password.
+  Linux first shares the processor out among apps and then among the processes of each one, so it only counts
+  within the same app.
 - Kernel threads are shown together in Details, as “System kernel”.
 - Details has no “Analyze wait chain”, “UAC virtualization” or “Create dump file”: the first two do not exist on
   Linux, and the third needs administrator rights.

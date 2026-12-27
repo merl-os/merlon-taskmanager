@@ -15,7 +15,6 @@ QtObject {
     property bool hideMinimized: Settings.value("HideMinimized", false)
     property bool accountNames: Settings.value("AccountNames", false)
     property bool allHistory: Settings.value("AllHistory", false)
-    property bool askEfficiency: Settings.value("AskEfficiency", true)
 
     /** ms between one reading and the next. */
     readonly property int interval: ({high: 500, normal: 1000, low: 4000, paused: 0})[speed] ?? 1000

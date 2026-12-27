@@ -152,7 +152,7 @@ FocusScope {
                 Layout.fillWidth: true
                 glyph: "apps_list_detail"
                 title: i18nc("@title:group", "Other options")
-                description: i18nc("@info", "Show full account name, show history for all processes, confirmation dialog settings")
+                description: i18nc("@info", "Show full account name, show history for all processes")
                 expandable: true
 
                 OptionBox {
@@ -162,10 +162,6 @@ FocusScope {
                 OptionBox {
                     option: "allHistory"
                     text: i18nc("@option:check", "Show history for all processes")
-                }
-                OptionBox {
-                    option: "askEfficiency"
-                    text: i18nc("@option:check", "Ask me before applying Efficiency mode")
                 }
             }
         }

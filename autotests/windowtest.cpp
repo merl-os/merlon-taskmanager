@@ -3,7 +3,13 @@
 
 #include <KLocalizedString>
 #include <QApplication>
+#include <QDBusArgument>
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusVariant>
+#include <QDBusVirtualObject>
 #include <QDialog>
+#include <QFile>
 #include <QLineEdit>
 #include <QProcess>
 #include <QQuickItem>
@@ -14,6 +20,7 @@
 #include <QStyleHints>
 #include <QTest>
 
+#include <limits>
 #include <sched.h>
 #include <sys/resource.h>
 
@@ -32,6 +39,41 @@ void listen(QtMsgType type, const QMessageLogContext &context, const QString &me
     }
     fprintf(stderr, "%s\n", qPrintable(message));
 }
+}
+
+namespace
+{
+/** Takes the place of the user's systemd, where there is none, and writes down what is asked of it. */
+class FakeManager : public QDBusVirtualObject
+{
+public:
+    QStringList calls;
+    QString introspect(const QString &) const override
+    {
+        return {};
+    }
+    bool handleMessage(const QDBusMessage &message, const QDBusConnection &connection) override
+    {
+        if (message.member() != "SetUnitProperties"_L1) {
+            return false;
+        }
+        QString call = message.arguments()[0].toString();
+        const auto properties = message.arguments()[2].value<QDBusArgument>();
+        properties.beginArray();
+        while (!properties.atEnd()) {
+            QString name;
+            QDBusVariant value;
+            properties.beginStructure();
+            properties >> name >> value;
+            properties.endStructure();
+            const qulonglong number = value.variant().toULongLong();
+            call += u' ' + name + u'=' + (number == std::numeric_limits<qulonglong>::max() ? u"unset"_s : QString::number(number));
+        }
+        properties.endArray();
+        calls << call;
+        return connection.send(message.createReply());
+    }
+};
 }
 
 /** The whole application, with the processes of where it runs. It only ends its own. */
@@ -263,6 +305,98 @@ private Q_SLOTS:
         click(find(u"End process"_s));
         QTRY_COMPARE(process.state(), QProcess::NotRunning);
         QTRY_VERIFY(m_application->details().selection().isEmpty());
+    }
+
+    void signalsMenu()
+    {
+        QProcess process;
+        process.start(u"sleep"_s, {u"96.5"_s});
+        QVERIFY(process.waitForStarted());
+        QTRY_VERIFY(knows(process.processId()));
+        const QString pid = QString::number(process.processId());
+        m_application->show(u"details/"_s + pid);
+        const auto choose = [&](const QString &signal) {
+            QTRY_VERIFY(find(pid));
+            click(find(pid), Qt::RightButton);
+            QTRY_VERIFY(find(u"Send signal"_s));
+            QCOMPARE(m_application->details().selection()[u"pid"_s].toLongLong(), process.processId());
+            click(find(u"Send signal"_s));
+            QTRY_VERIFY(find(signal));
+            shoot(u"signals"_s);
+            click(find(signal));
+        };
+        choose(u"SIGSTOP – suspend"_s);
+        QTRY_VERIFY(find(u"Do you want to send SIGSTOP to “sleep”?"_s));
+        shoot(u"signal-asks"_s);
+        QVERIFY(!isSuspended(process.processId()));
+        click(button(u"Send signal"_s));
+        QTRY_VERIFY(isSuspended(process.processId()));
+        QTRY_VERIFY(!button(u"Send signal"_s));
+
+        // There is nothing to ask about this one.
+        choose(u"SIGCONT – resume"_s);
+        QTRY_VERIFY(!isSuspended(process.processId()));
+        QVERIFY(!button(u"Send signal"_s));
+
+        choose(u"SIGHUP – hang up, or read its settings again"_s);
+        QTRY_VERIFY(button(u"Send signal"_s));
+        click(button(u"Send signal"_s));
+        QTRY_COMPARE(process.state(), QProcess::NotRunning);
+        QCOMPARE(process.exitCode(), SIGHUP);
+        m_application->show(u"processes"_s);
+    }
+
+    /** What applies to a whole application, which is done by systemd. */
+    void priority()
+    {
+        // In scripts/sandbox.sh the bus is another one, and so the applications cannot really change.
+        if (qEnvironmentVariableIsEmpty("TASKMANAGER_SANDBOX") || !qEnvironmentVariableIsEmpty("SANDBOX_REAL")) {
+            QSKIP("Only in the throwaway session");
+        }
+        QDBusConnection bus = QDBusConnection::connectToBus(QDBusConnection::SessionBus, u"manager"_s);
+        FakeManager manager;
+        QVERIFY(bus.registerVirtualObject(u"/org/freedesktop/systemd1"_s, &manager));
+        QVERIFY(bus.registerService(u"org.freedesktop.systemd1"_s));
+
+        m_application->show(u"processes"_s);
+        QTRY_VERIFY(find(u"windowtest"_s) || m_application->processes().rowCount() > 1);
+        clickRow(1);
+        const QVariantMap chosen = m_application->processes().selection();
+        if (!chosen[u"canPrioritize"_s].toBool()) {
+            QSKIP("It was not started from an application");
+        }
+        const QStringList units = chosen[u"units"_s].toStringList();
+        QCOMPARE(units.size(), 1);
+        QCOMPARE(chosen[u"priority"_s], int(DetailsModel::Normal));
+
+        const auto choose = [&](const QString &priority, bool fromButton) {
+            if (fromButton) {
+                click(button(u"Priority"_s));
+            } else {
+                clickRow(1, Qt::RightButton);
+                QTRY_VERIFY(find(u"Set priority"_s));
+                click(find(u"Set priority"_s));
+            }
+            QTRY_VERIFY(find(priority));
+            shoot(fromButton ? u"priority-button"_s : u"priority"_s);
+            click(find(priority));
+            QTRY_VERIFY(!find(priority));
+        };
+        choose(u"High"_s, false);
+        QTRY_COMPARE(manager.calls, QStringList{units.first() + u" CPUWeight=1000 IOWeight=1000"_s});
+        manager.calls.clear();
+        choose(u"Low"_s, true);
+        QTRY_COMPARE(manager.calls, QStringList{units.first() + u" CPUWeight=10 IOWeight=10"_s});
+        manager.calls.clear();
+        choose(u"Lowest (only spare CPU time)"_s, true);
+        QTRY_COMPARE(manager.calls, QStringList{units.first() + u" CPUWeight=0 IOWeight=1"_s});
+        manager.calls.clear();
+        choose(u"Normal"_s, false); // it already has it
+        QTest::qWait(200);
+        QCOMPARE(manager.calls, QStringList());
+
+        QVERIFY(bus.unregisterService(u"org.freedesktop.systemd1"_s));
+        bus.unregisterObject(u"/org/freedesktop/systemd1"_s);
     }
 
     /** The search box is the same for all the pages. */
@@ -564,6 +698,12 @@ private:
             },
             done);
         return result;
+    }
+    static bool isSuspended(qint64 pid)
+    {
+        QFile file(u"/proc/%1/stat"_s.arg(pid));
+        const QByteArray stat = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        return stat.sliced(stat.lastIndexOf(')') + 1).simplified().startsWith('T');
     }
     /** The computer is only read every second. */
     bool knows(qint64 pid) const

@@ -229,7 +229,16 @@ private Q_SLOTS:
              {DetailsModel::Low, DetailsModel::BelowNormal, DetailsModel::Normal, DetailsModel::AboveNormal, DetailsModel::High, DetailsModel::RealTime}) {
             sample.niceness = DetailsModel::niceness(priority);
             QCOMPARE(DetailsModel::priority(sample), priority);
+            if (priority != DetailsModel::RealTime) { // an application cannot have it
+                QCOMPARE(DetailsModel::priorityOfWeight(DetailsModel::weight(priority)), priority);
+            }
         }
+        QCOMPARE(DetailsModel::priorityOfWeight(DetailsModel::weight(DetailsModel::Idle)), DetailsModel::Idle);
+        // What others may have set.
+        QCOMPARE(DetailsModel::priorityOfWeight(1), DetailsModel::Low);
+        QCOMPARE(DetailsModel::priorityOfWeight(99), DetailsModel::BelowNormal);
+        QCOMPARE(DetailsModel::priorityOfWeight(500), DetailsModel::AboveNormal);
+        QCOMPARE(DetailsModel::priorityOfWeight(10000), DetailsModel::High);
         sample.niceness = 0;
         sample.realTime = true;
         QCOMPARE(DetailsModel::priority(sample), DetailsModel::RealTime);

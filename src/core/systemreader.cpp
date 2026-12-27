@@ -429,6 +429,7 @@ void SystemReader::readNetworks(QList<NetworkSample> &networks, double elapsed)
 void SystemReader::closeFiles()
 {
     for (auto &[path, unit] : m_units) {
+        unit.weight.close();
         unit.idle.close();
         unit.freeze.close();
     }
@@ -467,12 +468,19 @@ void SystemReader::readUnits(Snapshot &snapshot, double elapsed)
     char buffer[64];
     for (const auto &[path, application] : std::as_const(applications).asKeyValueRange()) {
         const QString folder = m_sys + "/fs/cgroup"_L1 + path;
-        const QByteArray idle = QFile::encodeName(folder + "/cpu.idle"_L1);
+        const QByteArray weight = QFile::encodeName(folder + "/cpu.weight"_L1);
         const QByteArray freeze = QFile::encodeName(folder + "/cgroup.freeze"_L1);
         Unit &known = m_units[path];
         known.round = m_unitRound;
         UnitSample unit;
-        unit.efficient = known.idle.read(idle.constData(), buffer).trimmed() == "1";
+        if (const int value = known.weight.read(weight.constData(), buffer).trimmed().toInt(); value > 0) {
+            unit.weight = value;
+        }
+        // What only has what is left says that it weighs 1, which is also possible without that.
+        if (unit.weight == 1) {
+            const QByteArray idle = QFile::encodeName(folder + "/cpu.idle"_L1);
+            unit.weight = known.idle.read(idle.constData(), buffer).trimmed() == "1" ? 0 : 1;
+        }
         unit.frozen = known.freeze.read(freeze.constData(), buffer).trimmed() == "1";
         std::optional<quint64> bytes;
         if (unknown.contains(application) && QFile::exists(folder + "/io.stat"_L1)) {

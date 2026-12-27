@@ -3,6 +3,8 @@
 #include <QObject>
 #include <QVariantList>
 
+#include <csignal>
+
 class KJob;
 
 /** What can be done with a process or a session. When something goes wrong it says so with failed(). */
@@ -10,6 +12,18 @@ class TaskActions : public QObject
 {
     Q_OBJECT
 public:
+    enum Signal {
+        Hangup = SIGHUP,
+        Interrupt = SIGINT,
+        Kill = SIGKILL,
+        User1 = SIGUSR1,
+        User2 = SIGUSR2,
+        Terminate = SIGTERM,
+        Resume = SIGCONT,
+        Suspend = SIGSTOP,
+    };
+    Q_ENUM(Signal)
+
     explicit TaskActions(QObject *parent = nullptr);
 
     /**
@@ -19,9 +33,17 @@ public:
      * @param processes maps with pid and startTime
      */
     Q_INVOKABLE void end(const QVariantList &processes);
-    /** Leaves for last what these units of the user want from the processor and the disks. */
-    Q_INVOKABLE void setEfficient(const QStringList &units, bool efficient);
-    /** @param priority a DetailsModel::Priority. To raise it, Plasma may ask for the password. */
+    /** Only that, once. If they are not the user's, Plasma asks for the password. */
+    Q_INVOKABLE void send(const QVariantList &processes, TaskActions::Signal signal);
+    /**
+     * What these units of the user get from the processor and the disks when others want it too.
+     * @param priority a DetailsModel::Priority, up to High
+     */
+    Q_INVOKABLE void setUnitPriority(const QStringList &units, int priority);
+    /**
+     * It only counts against the other processes of the same control group.
+     * @param priority a DetailsModel::Priority. To raise it, Plasma may ask for the password.
+     */
     Q_INVOKABLE void setPriority(const QVariantMap &process, int priority);
     /** The logical processors where it can run, counting from 0. */
     Q_INVOKABLE QVariantList affinity(const QVariantMap &process) const;
@@ -51,7 +73,6 @@ Q_SIGNALS:
     void failed(const QString &message);
 
 private:
-    void signal(const QVariantList &processes, int number);
     template<typename Call>
     void control(const QVariantMap &process, Call call);
     void launch(const QString &command);

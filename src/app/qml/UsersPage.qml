@@ -158,6 +158,10 @@ FocusScope {
             text: i18nc("@action:inmenu", "End task")
             onTriggered: commands.end(page.selection)
         }
+        SignalsMenu {
+            selection: page.selection
+            commands: commands
+        }
         MenuSeparator {}
         ValuesMenu { model: Users }
         MenuSeparator {}

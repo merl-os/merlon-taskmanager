@@ -40,8 +40,13 @@ FocusScope {
             return;
         }
         confirmDialog.ask(i18nc("@title:window", "Do you want to change the priority of “%1”?", chosen.name),
-                          i18nc("@info", "Changing the priority of some processes may make the system unstable. To raise it, the password is needed."),
+                          i18nc("@info", "Changing the priority of some processes may make the system unstable. To raise it, the password is needed.\n\nIt only counts against the other processes of the same app. To put a whole app before or after the others, set its priority in Processes."),
                           i18nc("@action:button", "Change priority"), () => Actions.setPriority(chosen.processes[0], priority));
+    }
+
+    TaskCommands {
+        id: commands
+        dialog: page.confirmDialog
     }
 
     PageHeader {
@@ -168,6 +173,10 @@ FocusScope {
             enabled: page.canEnd
             text: i18nc("@action:inmenu", "End process tree")
             onTriggered: page.end(true)
+        }
+        SignalsMenu {
+            selection: page.selection
+            commands: commands
         }
         MenuSeparator {}
         Menu {

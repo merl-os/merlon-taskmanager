@@ -25,7 +25,6 @@
 #include <QUrlQuery>
 #include <processcore/process_controller.h>
 
-#include <csignal>
 #include <limits>
 #include <sched.h>
 #include <unistd.h>
@@ -94,20 +93,23 @@ void TaskActions::setPatience(int milliseconds)
     m_patience = milliseconds;
 }
 
-void TaskActions::signal(const QVariantList &processes, int number)
+void TaskActions::send(const QVariantList &processes, Signal signal)
 {
     QList<long long> pids;
     for (const QVariant &item : processes) {
         const QVariantMap process = item.toMap();
-        if (process[u"pid"_s].toLongLong() > 1 && isAlive(process)) {
-            pids << process[u"pid"_s].toLongLong();
+        const qint64 pid = process[u"pid"_s].toLongLong();
+        if (pid == getpid() && signal == Suspend) {
+            Q_EMIT failed(i18nc("@info", "Task Manager cannot suspend itself: it could not be resumed from here."));
+        } else if (pid > 1 && isAlive(process)) {
+            pids << pid;
         }
     }
     if (pids.isEmpty()) {
         return;
     }
     KSysGuard::ProcessController controller;
-    const auto result = controller.sendSignal(pids, number);
+    const auto result = controller.sendSignal(pids, signal);
     using Result = KSysGuard::ProcessController::Result;
     // Some may have ended when the first one did: that is not a failure.
     if (result != Result::Success && result != Result::NoSuchProcess && result != Result::UserCancelled) {
@@ -117,19 +119,23 @@ void TaskActions::signal(const QVariantList &processes, int number)
 
 void TaskActions::end(const QVariantList &processes)
 {
-    signal(processes, SIGTERM);
+    send(processes, Terminate);
     QTimer::singleShot(m_patience, this, [this, processes] {
-        signal(processes, SIGKILL);
+        send(processes, Kill);
     });
 }
 
-void TaskActions::setEfficient(const QStringList &units, bool efficient)
+void TaskActions::setUnitPriority(const QStringList &units, int priority)
 {
-    // 0 is what systemd calls "idle". The largest number takes the setting away.
-    const auto unset = std::numeric_limits<qulonglong>::max();
+    if (priority < DetailsModel::Idle || priority > DetailsModel::High) {
+        return;
+    }
+    // The largest number takes away the one that was set. 0 is what systemd calls "idle", which the disks do not have.
+    const qulonglong weight =
+        priority == DetailsModel::Normal ? std::numeric_limits<qulonglong>::max() : DetailsModel::weight(DetailsModel::Priority(priority));
     const QList<UnitProperty> properties{
-        {u"CPUWeight"_s, QDBusVariant(QVariant::fromValue<qulonglong>(efficient ? 0 : unset))},
-        {u"IOWeight"_s, QDBusVariant(QVariant::fromValue<qulonglong>(efficient ? 1 : unset))},
+        {u"CPUWeight"_s, QDBusVariant(weight)},
+        {u"IOWeight"_s, QDBusVariant(std::max(weight, 1ULL))},
     };
     for (const QString &unit : units) {
         auto message = QDBusMessage::createMethodCall(u"org.freedesktop.systemd1"_s,

@@ -97,10 +97,10 @@ private Q_SLOTS:
 
         // It cannot be slowed down on its own: the group is that of the terminal.
         select(model, u"Editor"_s);
-        QVERIFY(!model.selection()[u"canThrottle"_s].toBool());
+        QVERIFY(!model.selection()[u"canPrioritize"_s].toBool());
         QCOMPARE(model.selection()[u"pids"_s].toList().size(), 2);
         select(model, u"Terminal"_s);
-        QVERIFY(model.selection()[u"canThrottle"_s].toBool());
+        QVERIFY(model.selection()[u"canPrioritize"_s].toBool());
         QCOMPARE(model.selection()[u"units"_s].toStringList(), QStringList{u"app-org.example.terminal-1.scope"_s});
     }
 
@@ -141,17 +141,46 @@ private Q_SLOTS:
     void states()
     {
         auto snapshot = typical();
-        snapshot->units[s_browser].efficient = true;
+        snapshot->units[s_browser].weight = 0;
         for (ProcessSample &process : snapshot->processes) {
             process.stopped = process.cgroup == s_terminal;
         }
         ProcessModel model(&m_catalog);
         model.setSnapshot(snapshot);
-        QCOMPARE(at(model, u"Browser"_s, ProcessModel::StateRole), ProcessModel::Efficient);
+        QCOMPARE(at(model, u"Browser"_s, ProcessModel::StateRole), ProcessModel::Running);
+        QCOMPARE(at(model, u"Browser"_s, ProcessModel::StatusRole), u"Lowest priority"_s);
+        QCOMPARE(at(model, u"Terminal"_s, ProcessModel::StatusRole), u"Suspended"_s);
+        QCOMPARE(at(model, u"The network"_s, ProcessModel::StatusRole), QString());
         QCOMPARE(at(model, u"Terminal"_s, ProcessModel::StateRole), ProcessModel::Suspended);
         QCOMPARE(at(model, u"The network"_s, ProcessModel::StateRole), ProcessModel::Running);
         select(model, u"Browser"_s);
-        QVERIFY(model.selection()[u"efficient"_s].toBool());
+        QCOMPARE(model.selection()[u"priority"_s], int(DetailsModel::Idle));
+    }
+
+    void priorities()
+    {
+        auto snapshot = typical();
+        const QString another = s_user + u"/app.slice/app-org.example.browser-3.scope"_s;
+        snapshot->processes << process(29, 1, u"browser"_s, another);
+        snapshot->units[s_browser].weight = 1000;
+        snapshot->units[another].weight = 1000;
+        ProcessModel model(&m_catalog);
+        model.setSnapshot(snapshot);
+        select(model, u"Browser"_s);
+        QCOMPARE(model.selection()[u"units"_s].toStringList().size(), 2);
+        QCOMPARE(model.selection()[u"priority"_s], int(DetailsModel::High));
+        QCOMPARE(at(model, u"Browser"_s, ProcessModel::StatusRole), u"High priority"_s);
+        select(model, u"Terminal"_s);
+        QCOMPARE(model.selection()[u"priority"_s], int(DetailsModel::Normal)); // unknown
+
+        // One that was opened afterwards does not have it.
+        auto later = std::make_shared<Snapshot>(*snapshot);
+        later->units[another].weight = 100;
+        model.setSnapshot(later);
+        select(model, u"Browser"_s);
+        QCOMPARE(model.selection()[u"priority"_s], -1);
+        QCOMPARE(at(model, u"Browser"_s, ProcessModel::StatusRole), QString());
+        QVERIFY(model.selection()[u"canPrioritize"_s].toBool());
     }
 
     void sorting()
@@ -226,7 +255,7 @@ private Q_SLOTS:
 
         select(model, u"The network"_s);
         QVERIFY(model.selection()[u"critical"_s].toBool());
-        QVERIFY(!model.selection()[u"canThrottle"_s].toBool());
+        QVERIFY(!model.selection()[u"canPrioritize"_s].toBool());
         select(model, u"System kernel"_s);
         QVERIFY(!model.selection()[u"canEnd"_s].toBool());
         QVERIFY(model.selection()[u"processes"_s].toList().isEmpty());
@@ -235,7 +264,7 @@ private Q_SLOTS:
         model.setExpanded(key(model, u"Browser"_s), true);
         select(model, u"browser (Tab or window)"_s);
         QCOMPARE(model.selection()[u"pids"_s].toList(), QVariantList{21});
-        QVERIFY(!model.selection()[u"canThrottle"_s].toBool());
+        QVERIFY(!model.selection()[u"canPrioritize"_s].toBool());
 
         // When it ends, nothing is selected in its place.
         auto later = typical();

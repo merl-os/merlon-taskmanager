@@ -583,9 +583,25 @@ msgctxt "@item application and how many processes it has"
 msgid "%1 (%2)"
 msgstr "%1 (%2)"
 
-msgctxt "@item state of a process"
-msgid "Efficiency mode"
-msgstr "Modo de eficiencia"
+msgctxt "@item state of an application"
+msgid "Lowest priority"
+msgstr "Prioridad mínima"
+
+msgctxt "@item state of an application"
+msgid "Low priority"
+msgstr "Prioridad baja"
+
+msgctxt "@item state of an application, something less than the usual"
+msgid "Less priority"
+msgstr "Menos prioridad"
+
+msgctxt "@item state of an application, something more than the usual"
+msgid "More priority"
+msgstr "Más prioridad"
+
+msgctxt "@item state of an application"
+msgid "High priority"
+msgstr "Prioridad alta"
 
 msgctxt "@item state of a process"
 msgid "Suspended"
@@ -647,25 +663,25 @@ msgctxt "@action:button"
 msgid "End process"
 msgstr "Finalizar proceso"
 
-msgctxt "@title:window"
-msgid "Turn on efficiency mode for “%1”?"
-msgstr "¿Activar el modo de eficiencia para «%1»?"
+msgctxt "@title:window %1 is the name of a signal"
+msgid "Do you want to send %1 to “%2”?"
+msgstr "¿Quieres enviar %1 a «%2»?"
 
 msgctxt "@info"
-msgid "It will only use the processor and the disks when nobody else needs them. That saves power and makes the rest respond better, but it may be slow or stop responding."
-msgstr "Solo usará el procesador y los discos cuando nadie más los necesite. Así se ahorra energía y lo demás responde mejor, pero puede que vaya lento o deje de responder."
+msgid "Most programs end when they receive a signal, and what they have not saved is lost. If it is part of the system, it may become unstable or stop responding."
+msgstr "La mayoría de los programas terminan al recibir una señal, y lo que no hayan guardado se pierde. Si es parte del sistema, puede quedar inestable o dejar de responder."
 
 msgctxt "@action:button"
-msgid "Turn on efficiency mode"
-msgstr "Activar modo de eficiencia"
+msgid "Send signal"
+msgstr "Enviar señal"
 
 msgctxt "@action:button"
 msgid "End task"
 msgstr "Finalizar tarea"
 
 msgctxt "@action:button"
-msgid "Efficiency mode"
-msgstr "Modo de eficiencia"
+msgid "Priority"
+msgstr "Prioridad"
 
 msgctxt "@info"
 msgid "Nothing matches “%1”"
@@ -719,9 +735,33 @@ msgctxt "@action:inmenu"
 msgid "End task"
 msgstr "Finalizar tarea"
 
-msgctxt "@action:inmenu"
-msgid "Efficiency mode"
-msgstr "Modo de eficiencia"
+msgctxt "@action:inmenu what the SIGTERM signal does"
+msgid "ask it to end"
+msgstr "pedirle que termine"
+
+msgctxt "@action:inmenu what the SIGKILL signal does"
+msgid "end it by force"
+msgstr "terminarlo a la fuerza"
+
+msgctxt "@action:inmenu what the SIGSTOP signal does"
+msgid "suspend"
+msgstr "suspender"
+
+msgctxt "@action:inmenu what the SIGCONT signal does"
+msgid "resume"
+msgstr "reanudar"
+
+msgctxt "@action:inmenu what the SIGINT signal does"
+msgid "interrupt, like Ctrl+C"
+msgstr "interrumpir, como Ctrl+C"
+
+msgctxt "@action:inmenu what the SIGHUP signal does"
+msgid "hang up, or read its settings again"
+msgstr "colgar, o releer su configuración"
+
+msgctxt "@action:inmenu what the SIGUSR1 and SIGUSR2 signals do"
+msgid "up to the program"
+msgstr "según el programa"
 
 msgctxt "@action:inmenu"
 msgid "Open file location"
@@ -790,6 +830,10 @@ msgstr "Traer al frente"
 msgctxt "@info"
 msgid "“%1” could not be found. Make sure that the name is right and try again."
 msgstr "No se encuentra «%1». Asegúrate de que el nombre está bien escrito e inténtalo de nuevo."
+
+msgctxt "@info"
+msgid "Task Manager cannot suspend itself: it could not be resumed from here."
+msgstr "El Administrador de tareas no puede suspenderse a sí mismo: no se podría reanudar desde aquí."
 
 msgctxt "@action:button"
 msgid "Change priority"
@@ -900,8 +944,8 @@ msgid "All the programs of this user are closed, and what they have not saved is
 msgstr "Se cierran todos los programas de este usuario y se pierde lo que no haya guardado."
 
 msgctxt "@info"
-msgid "Changing the priority of some processes may make the system unstable. To raise it, the password is needed."
-msgstr "Cambiar la prioridad de algunos procesos puede dejar el sistema inestable. Para subirla hace falta la contraseña."
+msgid "Changing the priority of some processes may make the system unstable. To raise it, the password is needed.\n\nIt only counts against the other processes of the same app. To put a whole app before or after the others, set its priority in Processes."
+msgstr "Cambiar la prioridad de algunos procesos puede dejar el sistema inestable. Para subirla hace falta la contraseña.\n\nSolo cuenta frente a los demás procesos de la misma aplicación. Para poner una aplicación entera por delante o por detrás de las demás, establece su prioridad en Procesos."
 
 msgctxt "@info"
 msgid "If an open program is using it, it will close and what you have not saved will be lost. If it is part of the system, it may become unstable."
@@ -990,6 +1034,10 @@ msgstr "Por debajo de lo normal"
 msgctxt "@item priority of a process"
 msgid "High"
 msgstr "Alta"
+
+msgctxt "@item priority of a process"
+msgid "Lowest (only spare CPU time)"
+msgstr "Mínima (solo cuando sobre CPU)"
 
 msgctxt "@item priority of a process"
 msgid "Low"
@@ -1179,6 +1227,10 @@ msgctxt "@title:menu"
 msgid "Set priority"
 msgstr "Establecer prioridad"
 
+msgctxt "@title:menu"
+msgid "Send signal"
+msgstr "Enviar señal"
+
 msgctxt "@title:window"
 msgid "Do you want to change the priority of “%1”?"
 msgstr "¿Quieres cambiar la prioridad de «%1»?"
@@ -1264,8 +1316,8 @@ msgid "Select which app theme to display"
 msgstr "Selecciona el tema con el que se muestra la aplicación"
 
 msgctxt "@info"
-msgid "Show full account name, show history for all processes, confirmation dialog settings"
-msgstr "Mostrar nombre de cuenta completo, mostrar historial de todos los procesos, configuración del cuadro de diálogo de confirmación"
+msgid "Show full account name, show history for all processes"
+msgstr "Mostrar nombre de cuenta completo, mostrar historial de todos los procesos"
 
 msgctxt "@info"
 msgid "Specify default Task Manager window behavior"
@@ -1338,10 +1390,6 @@ msgstr "%1 segundos"
 msgctxt "@option:check"
 msgid "Always on top"
 msgstr "Siempre visible"
-
-msgctxt "@option:check"
-msgid "Ask me before applying Efficiency mode"
-msgstr "Preguntarme antes de aplicar el modo de eficiencia"
 
 msgctxt "@option:check"
 msgid "Hide when minimized"
