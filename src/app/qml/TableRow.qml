@@ -169,19 +169,18 @@ Item {
     Component {
         id: statusCell
         Item {
-            readonly property int state: row.model.state ?? ProcessModel.Running
             visible: !row.section
             Glyph {
+                id: suspended
                 anchors { right: parent.right; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 implicitWidth: 15
                 implicitHeight: 15
-                visible: parent.state !== ProcessModel.Running
-                name: parent.state === ProcessModel.Efficient ? "leaf" : "pause"
-                color: parent.state === ProcessModel.Efficient ? (Look.dark ? "#6ccb5f" : "#0f7b0f") : Look.ink
+                visible: row.model.state === ProcessModel.Suspended
+                name: "pause"
             }
             Label {
                 x: 7
-                width: parent.width - x - 28
+                width: parent.width - x - (suspended.visible ? 28 : 6)
                 font.pointSize: Look.tableSize
                 anchors.verticalCenter: parent.verticalCenter
                 text: row.model.status ?? ""

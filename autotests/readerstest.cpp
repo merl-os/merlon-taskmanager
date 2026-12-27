@@ -330,7 +330,10 @@ private Q_SLOTS:
             }
         };
         spend("1000");
+        sys.write(u"fs/cgroup"_s + service + u"/cpu.weight"_s, "1\n");
         sys.write(u"fs/cgroup"_s + service + u"/cpu.idle"_s, "1\n");
+        sys.write(u"fs/cgroup"_s + first + u"/cpu.weight"_s, "300\n");
+        sys.write(u"fs/cgroup"_s + first + u"/cpu.idle"_s, "0\n");
         sys.write(u"fs/cgroup"_s + second + u"/cgroup.freeze"_s, "1\n");
 
         SystemReader reader(proc.path(), sys.path());
@@ -361,13 +364,14 @@ private Q_SLOTS:
         QCOMPARE(units[second].disk.value(), 2000); // of the same application, which is shown as a whole
         QCOMPARE(units[service].disk.value(), 2000);
         QVERIFY(!units[known].disk); // that of its processes is known
-        QVERIFY(units[service].efficient);
-        QVERIFY(!units[first].efficient);
+        QCOMPARE(units[service].weight, 0);
+        QCOMPARE(units[first].weight, 300);
+        QVERIFY(!units[known].weight);
         QVERIFY(units[second].frozen);
         QVERIFY(!units[first].frozen);
 
         sys.write(u"fs/cgroup"_s + service + u"/cpu.idle"_s, "0\n");
-        QVERIFY(!read()[service].efficient);
+        QCOMPARE(read()[service].weight, 1);
         reader.closeFiles();
         QVERIFY(read()[second].frozen);
     }

@@ -61,7 +61,8 @@ struct ProcessSample {
 /** What systemd's unit was doing, which can also be read for other users' processes. */
 struct UnitSample {
     std::optional<double> disk;
-    bool efficient = false;
+    /** Its part of the processor against that of the others: from 1 to 10000, 100 to begin with; 0 to only have what is left. */
+    std::optional<int> weight;
     bool frozen = false;
 };
 

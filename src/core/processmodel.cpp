@@ -30,6 +30,24 @@ QString sectionKey(ProcessModel::Section section)
     return u"section:%1"_s.arg(int(section));
 }
 
+/** Short enough for its column, and nothing if it is the usual one. */
+QString priorityText(int priority)
+{
+    switch (priority) {
+    case DetailsModel::Idle:
+        return i18nc("@item state of an application", "Lowest priority");
+    case DetailsModel::Low:
+        return i18nc("@item state of an application", "Low priority");
+    case DetailsModel::BelowNormal:
+        return i18nc("@item state of an application, something less than the usual", "Less priority");
+    case DetailsModel::AboveNormal:
+        return i18nc("@item state of an application, something more than the usual", "More priority");
+    case DetailsModel::High:
+        return i18nc("@item state of an application", "High priority");
+    }
+    return {};
+}
+
 /** From 0 to 1, by steps, like the shades of a heat map. */
 double step(double value, std::initializer_list<double> limits)
 {
@@ -236,12 +254,14 @@ void ProcessModel::finish(Group &group) const
         unknownDisk |= !process->disk && !process->kernel;
         stopped &= process->stopped;
     }
-    bool efficient = !group.units.isEmpty();
     bool frozen = !group.units.isEmpty();
+    std::optional<int> common; // the priority of those already seen
     double disk = 0;
     for (const QString &path : std::as_const(group.units)) {
         const UnitSample unit = units.value(path);
-        efficient &= unit.efficient;
+        const int priority = DetailsModel::priorityOfWeight(unit.weight.value_or(100));
+        row.priority = common.value_or(priority) == priority ? priority : -1;
+        common = row.priority;
         frozen &= unit.frozen;
         disk += unit.disk.value_or(0);
     }
@@ -250,7 +270,7 @@ void ProcessModel::finish(Group &group) const
     } else if (row.key == s_kernelKey) {
         row.usage.disk = 0;
     }
-    row.state = stopped || frozen ? Suspended : efficient ? Efficient : Running;
+    row.state = stopped || frozen ? Suspended : Running;
 }
 
 QString ProcessModel::processName(const ProcessSample &process) const
@@ -280,7 +300,7 @@ bool ProcessModel::isLess(const Row &a, const Row &b) const
     case Name:
         break;
     case Status:
-        order = compare(int(a.state), int(b.state));
+        order = a.state != b.state ? compare(int(a.state), int(b.state)) : compare(a.priority, b.priority);
         break;
     case Pid:
         order = compare(a.pid, b.pid);
@@ -593,9 +613,8 @@ QVariant ProcessModel::data(const QModelIndex &index, int role) const
         return row.state;
     case StatusRole:
         return row.disconnected      ? i18nc("@item state of a session", "Disconnected")
-            : row.state == Efficient ? i18nc("@item state of a process", "Efficiency mode")
             : row.state == Suspended ? i18nc("@item state of a process", "Suspended")
-                                     : QString();
+                                     : priorityText(row.priority);
     case PidRole:
         return row.pid > 0 && row.kind != WindowRow ? QString::number(row.pid) : QString();
     case CommandRole:
@@ -830,8 +849,8 @@ QVariantMap ProcessModel::selection() const
         {u"critical"_s, group->section == System},
         // systemd does it, and for the whole application: a single process could not go back to
         // normal without a password.
-        {u"canThrottle"_s, row.kind == GroupRow && !group->userUnits.isEmpty() && group->section != System},
+        {u"canPrioritize"_s, row.kind == GroupRow && !group->userUnits.isEmpty() && group->section != System},
         {u"units"_s, group->userUnits},
-        {u"efficient"_s, group->row.state == Efficient},
+        {u"priority"_s, group->row.priority},
     };
 }

@@ -35,6 +35,7 @@ Application::Application(QObject *parent)
     qmlRegisterSingletonInstance(uri, 1, 0, "AppChooser", &m_chooser);
     qmlRegisterUncreatableType<ProcessModel>(uri, 1, 0, "ProcessModel", u"For its enumerations"_s);
     qmlRegisterUncreatableType<DetailsModel>(uri, 1, 0, "DetailsModel", u"For its enumerations"_s);
+    qmlRegisterUncreatableType<TaskActions>(uri, 1, 0, "TaskActions", u"For its enumerations"_s);
     qmlRegisterUncreatableType<StartupModel>(uri, 1, 0, "StartupModel", u"For its enumerations"_s);
     qmlRegisterUncreatableType<HistoryModel>(uri, 1, 0, "HistoryModel", u"For its enumerations"_s);
     qmlRegisterUncreatableType<ServicesModel>(uri, 1, 0, "ServicesModel", u"For its enumerations"_s);

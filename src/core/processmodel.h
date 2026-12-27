@@ -2,6 +2,7 @@
 
 #include "appcatalog.h"
 #include "controlgroup.h"
+#include "detailsmodel.h"
 #include "tablemodel.h"
 #include "windowlist.h"
 
@@ -56,7 +57,6 @@ public:
     enum State {
         Running,
         Suspended,
-        Efficient,
     };
     Q_ENUM(State)
     enum Role {
@@ -103,7 +103,7 @@ public:
     void setDiskAsPercent(bool percent);
     void setNetworkAsPercent(bool percent);
     QVariantMap totals() const override;
-    /** key, name, kind, pids, executable, efficient, canEnd, canThrottle, critical… */
+    /** key, name, kind, pids, executable, priority, canEnd, canPrioritize, critical… */
     QVariantMap selection() const override;
 
     Q_INVOKABLE void toggle(const QString &key);
@@ -147,6 +147,7 @@ private:
         bool expanded = false;
         bool inside = false;
         State state = Running;
+        int priority = DetailsModel::Normal; ///< a DetailsModel::Priority, or -1 if its units do not agree
         bool disconnected = false; ///< only of users
         qint64 pid = 0;
         QString command;

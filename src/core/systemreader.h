@@ -47,6 +47,7 @@ private:
         quint64 sent = 0;
     };
     struct Unit {
+        KeptFile weight;
         KeptFile idle;
         KeptFile freeze;
         std::optional<quint64> bytes;

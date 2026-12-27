@@ -68,6 +68,42 @@ private Q_SLOTS:
         process.waitForFinished();
     }
 
+    void sends()
+    {
+        QProcess process;
+        process.start(u"sleep"_s, {u"60"_s});
+        QVERIFY(process.waitForStarted());
+        const QVariantMap itself = identity(process);
+        TaskActions actions;
+        QSignalSpy failed(&actions, &TaskActions::failed);
+        actions.send({itself}, TaskActions::Suspend);
+        QTRY_COMPARE(state(process.processId()), 'T');
+        actions.send({itself}, TaskActions::Resume);
+        QTRY_COMPARE(state(process.processId()), 'S');
+
+        QVariantMap before = itself;
+        before[u"startTime"_s] = before[u"startTime"_s].toULongLong() - 1;
+        actions.send({before}, TaskActions::Kill);
+        QTest::qWait(100);
+        QCOMPARE(process.state(), QProcess::Running);
+
+        // Only the one that was asked for: end() would send another one later.
+        actions.send({itself}, TaskActions::User1);
+        QTRY_COMPARE(process.state(), QProcess::NotRunning);
+        QCOMPARE(process.exitCode(), SIGUSR1);
+        QCOMPARE(failed.size(), 0);
+
+        // Nobody could resume the one that is asking, but the others are suspended.
+        QProcess other;
+        other.start(u"sleep"_s, {u"60"_s});
+        QVERIFY(other.waitForStarted());
+        actions.send({identity(getpid()), identity(other)}, TaskActions::Suspend);
+        QTRY_COMPARE(state(other.processId()), 'T');
+        QCOMPARE(failed.size(), 1);
+        other.kill();
+        other.waitForFinished();
+    }
+
     /** In every thread of the process, and not only in the first one. */
     void slowerAndElsewhere()
     {
@@ -109,28 +145,41 @@ private Q_SLOTS:
     /**
      * With a unit of the user that was made for this, since it has to be a real one:
      *   systemd-run --user --unit=taskmanager-test sleep 60
-     *   TASKMANAGER_TEST_UNIT=taskmanager-test.service taskactionstest slowsDown
+     *   TASKMANAGER_TEST_UNIT=taskmanager-test.service taskactionstest unitPriority
      */
-    void slowsDown()
+    void unitPriority()
     {
         const QString unit = qEnvironmentVariable("TASKMANAGER_TEST_UNIT");
         if (!unit.startsWith("taskmanager-test"_L1)) {
             QSKIP("There is no unit to try it with");
         }
         const QString group = u"/sys/fs/cgroup/user.slice/user-%1.slice/user@%1.service/app.slice/"_s.arg(getuid()) + unit;
-        const auto idle = [&group] {
-            QFile file(group + "/cpu.idle"_L1);
+        const auto read = [&group](QLatin1StringView name) {
+            QFile file(group + name);
             return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed() : QByteArray("unreadable");
+        };
+        const auto idle = [&read] {
+            return read("/cpu.idle"_L1);
         };
         TaskActions actions;
         QSignalSpy failed(&actions, &TaskActions::failed);
         QCOMPARE(idle(), "0");
-        actions.setEfficient({unit}, true);
+        for (const auto priority : {DetailsModel::High, DetailsModel::AboveNormal, DetailsModel::BelowNormal, DetailsModel::Low, DetailsModel::Normal}) {
+            actions.setUnitPriority({unit}, priority);
+            QTRY_COMPARE(read("/cpu.weight"_L1).toInt(), DetailsModel::weight(priority));
+            QTRY_COMPARE(read("/io.weight"_L1), "default " + QByteArray::number(DetailsModel::weight(priority)));
+        }
+        actions.setUnitPriority({unit}, DetailsModel::RealTime); // there is no such thing for them
+        QTest::qWait(100);
+        QCOMPARE(read("/cpu.weight"_L1), "100");
+        actions.setUnitPriority({unit}, DetailsModel::Idle);
         QTRY_COMPARE(idle(), "1");
-        actions.setEfficient({unit}, false);
+        QTRY_COMPARE(read("/io.weight"_L1), "default 1");
+        actions.setUnitPriority({unit}, DetailsModel::High);
         QTRY_COMPARE(idle(), "0");
+        QCOMPARE(read("/cpu.weight"_L1), "1000");
         QCOMPARE(failed.size(), 0);
-        actions.setEfficient({u"taskmanager-test-that-does-not-exist.service"_s}, true);
+        actions.setUnitPriority({u"taskmanager-test-that-does-not-exist.service"_s}, DetailsModel::Low);
         QTRY_COMPARE(failed.size(), 1);
     }
 
@@ -181,14 +230,24 @@ private Q_SLOTS:
     }
 
 private:
+    /** What /proc/<pid>/stat says after the name, which could have anything in it. */
+    static QList<QByteArray> stat(qint64 pid)
+    {
+        QFile file(u"/proc/%1/stat"_s.arg(pid));
+        const QByteArray text = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        return text.sliced(text.lastIndexOf(')') + 1).simplified().split(' ');
+    }
+    static char state(qint64 pid)
+    {
+        return stat(pid).first().isEmpty() ? '-' : stat(pid).first().front();
+    }
+    static QVariantMap identity(qint64 pid)
+    {
+        return {{u"pid"_s, pid}, {u"startTime"_s, stat(pid).value(19).toULongLong()}};
+    }
     static QVariantMap identity(const QProcess &process)
     {
-        QFile file(u"/proc/%1/stat"_s.arg(process.processId()));
-        if (!file.open(QIODevice::ReadOnly)) {
-            return {};
-        }
-        const QByteArray stat = file.readAll();
-        return {{u"pid"_s, process.processId()}, {u"startTime"_s, stat.sliced(stat.lastIndexOf(')') + 2).split(' ')[19].toULongLong()}};
+        return identity(process.processId());
     }
 };
 

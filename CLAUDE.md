@@ -62,6 +62,8 @@ once. The tray icon and hiding the window are only tested with `SANDBOX_APPS=kde
 - A PID does not identify a process: the system reuses them. It always goes with its `startTime`.
 - Grouping comes from the control group systemd gives each app (`ControlGroup`), not from who launched whom.
   The exception is what is opened from a terminal: if it has a window and is another app, it gets its own group.
+- The niceness of a process only counts within its control group, and each app has its own: against other apps it does
+  nothing. That is what the weight of the units is for (`TaskActions::setUnitPriority`).
 - In `sandbox.sh`, system users show up as `nfsnobody` and the architecture of some processes is missing: that is
   due to the user namespace of bwrap. Check it with `sampledump` outside.
 - Do not test against the real thing: starting or stopping services, locking or closing the session.

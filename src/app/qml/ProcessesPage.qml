@@ -13,7 +13,6 @@ FocusScope {
 
     readonly property var selection: Processes.selection
     readonly property bool canEnd: selection.canEnd ?? false
-    readonly property bool canThrottle: selection.canThrottle ?? false
 
     // What the model keeps while it is open, for the next time.
     Component.onCompleted: {
@@ -57,12 +56,12 @@ FocusScope {
             onClicked: commands.end(page.selection)
         }
         CommandButton {
-            glyph: "efficiency"
+            id: priority
+            glyph: "priority"
             compact: header.compact
-            enabled: page.canThrottle
-            checked: page.selection.efficient ?? false
-            text: i18nc("@action:button", "Efficiency mode")
-            onClicked: commands.toggleEfficiency(page.selection)
+            enabled: page.selection.canPrioritize ?? false
+            text: i18nc("@action:button", "Priority")
+            onClicked: priorityMenu.popup(priority, 0, priority.height + 4)
         }
         IconButton {
             id: more
@@ -116,6 +115,11 @@ FocusScope {
         ValuesMenu { model: Processes }
     }
 
+    PriorityMenu {
+        id: priorityMenu
+        selection: page.selection
+    }
+
     ColumnsMenu {
         id: columnMenu
         table: table
@@ -140,12 +144,10 @@ FocusScope {
             text: i18nc("@action:inmenu", "End task")
             onTriggered: commands.end(page.selection)
         }
-        MenuItem {
-            enabled: page.canThrottle
-            checkable: true
-            checked: page.selection.efficient ?? false
-            text: i18nc("@action:inmenu", "Efficiency mode")
-            onTriggered: commands.toggleEfficiency(page.selection)
+        PriorityMenu { selection: page.selection }
+        SignalsMenu {
+            selection: page.selection
+            commands: commands
         }
         MenuSeparator {}
         ValuesMenu { model: Processes }

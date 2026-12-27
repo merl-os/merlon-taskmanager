@@ -45,6 +45,7 @@ public:
     Q_ENUM(Column)
     /** As in Windows. In Linux they are values of niceness, from 20 to -20. */
     enum Priority {
+        Idle, ///< only of a whole application: it has what the others leave
         Low,
         BelowNormal,
         Normal,
@@ -74,6 +75,9 @@ public:
     Q_INVOKABLE static QString priorityName(int priority);
     static Priority priority(const ProcessSample &process);
     static int niceness(Priority priority);
+    /** Of an application, against the others. The niceness only counts among the processes of the same one. */
+    static Priority priorityOfWeight(int weight);
+    static int weight(Priority priority);
 
 protected:
     void rebuild() override;

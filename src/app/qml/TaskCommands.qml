@@ -1,7 +1,7 @@
 import QtQuick
 import org.taskmanager.core
 
-/** What is done with an application, asking first when it is not to be taken lightly. */
+/** What is done with an application or a process, asking first when it is not to be taken lightly. */
 QtObject {
     required property ConfirmDialog dialog
 
@@ -19,21 +19,22 @@ QtObject {
             end();
         }
     }
-    function toggleEfficiency(chosen: var) {
-        if (!chosen.canThrottle) {
+    /**
+     * @param chosen the selection of a ProcessModel, or of the DetailsModel: that one does not say
+     * what is critical, and its page always asks
+     * @param signal a TaskActions.Signal
+     */
+    function send(chosen: var, signal: int, name: string) {
+        if (!chosen.canEnd) {
             return;
         }
-        if (chosen.efficient) {
-            Actions.setEfficient(chosen.units, false);
+        const processes = chosen.processes;
+        if (signal === TaskActions.Resume || !(chosen.critical ?? true)) {
+            Actions.send(processes, signal);
             return;
         }
-        if (!Options.askEfficiency) {
-            Actions.setEfficient(chosen.units, true);
-            return;
-        }
-        dialog.ask(i18nc("@title:window", "Turn on efficiency mode for “%1”?", chosen.name),
-                   i18nc("@info", "It will only use the processor and the disks when nobody else needs them. That saves power and makes the rest respond better, but it may be slow or stop responding."),
-                   i18nc("@action:button", "Turn on efficiency mode"),
-                   () => Actions.setEfficient(chosen.units, true));
+        dialog.ask(i18nc("@title:window %1 is the name of a signal", "Do you want to send %1 to “%2”?", name, chosen.name),
+                   i18nc("@info", "Most programs end when they receive a signal, and what they have not saved is lost. If it is part of the system, it may become unstable or stop responding."),
+                   i18nc("@action:button", "Send signal"), () => Actions.send(processes, signal));
     }
 }

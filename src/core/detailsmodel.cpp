@@ -56,6 +56,8 @@ DetailsModel::DetailsModel(const AppCatalog *catalog, Packages *packages, QObjec
 QString DetailsModel::priorityName(int priority)
 {
     switch (priority) {
+    case Idle:
+        return i18nc("@item priority of a process", "Lowest (only spare CPU time)");
     case Low:
         return i18nc("@item priority of a process", "Low");
     case BelowNormal:
@@ -84,7 +86,19 @@ DetailsModel::Priority DetailsModel::priority(const ProcessSample &process)
 
 int DetailsModel::niceness(Priority priority)
 {
-    constexpr int values[] = {19, 5, 0, -5, -10, -20};
+    constexpr int values[] = {19, 19, 5, 0, -5, -10, -20};
+    return values[priority];
+}
+
+DetailsModel::Priority DetailsModel::priorityOfWeight(int weight)
+{
+    return weight >= 1000 ? High : weight > 100 ? AboveNormal : weight == 100 ? Normal : weight > 10 ? BelowNormal : weight > 0 ? Low : Idle;
+}
+
+int DetailsModel::weight(Priority priority)
+{
+    // About three times more in each step, as with the niceness. The last one is as far as it goes.
+    constexpr int values[] = {0, 10, 33, 100, 300, 1000, 10000};
     return values[priority];
 }
 
