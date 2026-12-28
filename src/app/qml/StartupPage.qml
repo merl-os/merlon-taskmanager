@@ -19,28 +19,28 @@ FocusScope {
         roomy: 740
 
         CommandButton {
-            glyph: "add"
+            icon.name: "list-add"
             compact: header.compact
             text: i18nc("@action:button to those that open by themselves", "Add an app")
             onClicked: AppChooser.open(page.Window.window)
         }
         CommandSeparator {}
         CommandButton {
-            glyph: "checkmark"
+            icon.name: "dialog-ok"
             compact: header.compact
             enabled: page.chosen && !page.enabledNow
             text: i18nc("@action:button that an application opens by itself", "Enable")
             onClicked: Startup.setEnabled(page.selection.key, true)
         }
         CommandButton {
-            glyph: "end"
+            icon.name: "process-stop"
             compact: header.compact
             enabled: page.chosen && page.enabledNow
             text: i18nc("@action:button that an application opens by itself", "Disable")
             onClicked: Startup.setEnabled(page.selection.key, false)
         }
         CommandButton {
-            glyph: "properties"
+            icon.name: "document-properties"
             compact: header.compact
             enabled: page.chosen
             text: i18nc("@action:button", "Properties")

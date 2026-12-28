@@ -10,8 +10,10 @@
 #include <QDBusVirtualObject>
 #include <QDialog>
 #include <QFile>
+#include <QIcon>
 #include <QLineEdit>
 #include <QProcess>
+#include <QQmlProperty>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -91,8 +93,8 @@ private Q_SLOTS:
         KLocalizedString::setLanguages({u"en"_s});
         qInstallMessageHandler(listen);
         QGuiApplication::styleHints()->setMouseDoubleClickInterval(50); // to click many times without waiting
-        if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
-            QQuickStyle::setStyle(u"org.kde.desktop"_s); // as in main(), whatever the one of the desktop is
+        if (const QString style = QQuickStyle::name(); style.isEmpty() || style == "Fusion"_L1) {
+            QQuickStyle::setStyle(u"org.kde.desktop"_s); // as in main()
         }
         m_application = std::make_unique<Application>();
         QVERIFY(m_application->load());
@@ -523,10 +525,11 @@ private Q_SLOTS:
         QTRY_VERIFY(!find(u"Dark"_s));
 
         const auto choose = [this](const QString &current, const QString &wanted) {
-            click(find(current));
+            click(comboBox(current));
             QTRY_VERIFY(find(wanted));
             shoot(u"settings-list-"_s + wanted);
             click(find(wanted));
+            QTRY_VERIFY(comboBox(wanted));
             QTRY_VERIFY(!find(current));
         };
         choose(u"Normal"_s, u"High"_s);
@@ -674,7 +677,45 @@ private Q_SLOTS:
         QTRY_VERIFY(!find(u"App history"_s));
     }
 
+    /** Breeze is where KDE looks for what a theme does not have, so with its names any theme does. */
+    void icons()
+    {
+        QStringList names;
+        for (const QString &page : {u"processes"_s, u"performance"_s, u"history"_s, u"startup"_s, u"users"_s, u"details"_s, u"services"_s, u"settings"_s}) {
+            m_application->show(page);
+            QTest::qWait(50);
+            collectIcons(m_window->contentItem(), names);
+        }
+        names.removeDuplicates();
+        QVERIFY2(names.contains(u"system-run"_s) && names.contains(u"view-history"_s), qPrintable(names.join(u' ')));
+
+        const QStringList paths = QIcon::themeSearchPaths();
+        const QString theme = QIcon::themeName();
+        const auto restore = qScopeGuard([&] {
+            QIcon::setThemeSearchPaths(paths);
+            QIcon::setThemeName(theme);
+        });
+        QIcon::setThemeSearchPaths({u"/usr/share/icons"_s}); // without a desktop, Qt does not know where they are
+        QIcon::setThemeName(u"breeze"_s);
+        names.removeIf([](const QString &name) {
+            return QIcon::hasThemeIcon(name);
+        });
+        QCOMPARE(names, QStringList());
+    }
+
 private:
+    /** Those that are drawn in one colour, and those of the buttons. The ones of the programs are theirs. */
+    static void collectIcons(QQuickItem *item, QStringList &names)
+    {
+        const QString name = item->inherits("Icon") && item->property("isMask").toBool() ? item->property("source").toString()
+                                                                                       : QQmlProperty::read(item, u"icon.name"_s).toString();
+        if (!name.isEmpty()) {
+            names.append(name);
+        }
+        for (QQuickItem *child : item->childItems()) {
+            collectIcons(child, names);
+        }
+    }
     static void collect(QQuickItem *item, const std::function<bool(QQuickItem *)> &visit, bool &done)
     {
         if (done || !item->isVisible()) {
@@ -764,6 +805,20 @@ private:
             m_window->contentItem(),
             [&](QQuickItem *item) {
                 result = item->inherits("QQuickAbstractButton") && item->property("text") == text ? item : nullptr;
+                return result != nullptr;
+            },
+            done);
+        return result;
+    }
+    /** The one that shows this text, which each style draws in its own way. */
+    QQuickItem *comboBox(const QString &text) const
+    {
+        QQuickItem *result = nullptr;
+        bool done = false;
+        collect(
+            m_window->contentItem(),
+            [&](QQuickItem *item) {
+                result = item->inherits("QQuickComboBox") && item->property("displayText") == text ? item : nullptr;
                 return result != nullptr;
             },
             done);

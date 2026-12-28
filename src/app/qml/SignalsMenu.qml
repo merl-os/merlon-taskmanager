@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import org.taskmanager.core
 
 /** The signals of the system: some end a process or suspend it, and what the others do is up to each program. */
@@ -29,7 +30,7 @@ Menu {
         name: "SIGKILL"
         meaning: i18nc("@action:inmenu what the SIGKILL signal does", "end it by force")
     }
-    MenuSeparator {}
+    QQC2.MenuSeparator {}
     SignalItem {
         number: TaskActions.Suspend
         name: "SIGSTOP"
@@ -40,7 +41,7 @@ Menu {
         name: "SIGCONT"
         meaning: i18nc("@action:inmenu what the SIGCONT signal does", "resume")
     }
-    MenuSeparator {}
+    QQC2.MenuSeparator {}
     SignalItem {
         number: TaskActions.Interrupt
         name: "SIGINT"

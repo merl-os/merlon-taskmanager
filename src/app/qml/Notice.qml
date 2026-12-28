@@ -39,8 +39,8 @@ Rectangle {
         anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
         implicitWidth: 26
         implicitHeight: 24
-        glyphSize: 12
-        glyph: "dismiss"
+        iconSize: 12
+        icon.name: "dialog-close"
         text: i18nc("@action:button", "Close")
         onClicked: notice.opacity = 0
     }

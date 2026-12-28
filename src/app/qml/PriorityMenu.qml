@@ -14,7 +14,7 @@ Menu {
         required property int priority
         text: Details.priorityName(priority)
         checkable: true
-        exclusive: true
+        autoExclusive: true
         checked: priorities.selection.priority === priority
         enabled: priorities.selection.canPrioritize ?? false
         onTriggered: {

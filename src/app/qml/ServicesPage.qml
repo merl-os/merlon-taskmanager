@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import org.taskmanager.core
 
 /** What systemd keeps running, for the computer and for the user. */
@@ -46,28 +47,28 @@ FocusScope {
         roomy: 740
 
         CommandButton {
-            glyph: "run"
+            icon.name: "system-run"
             compact: header.compact
             text: i18nc("@action:button", "Run new task")
             onClicked: page.runDialog.open()
         }
         CommandSeparator {}
         CommandButton {
-            glyph: "start"
+            icon.name: "media-playback-start"
             compact: header.compact
             enabled: page.canStart
             text: i18nc("@action:button a service", "Start")
             onClicked: ServiceManager.start(page.selection.key)
         }
         CommandButton {
-            glyph: "stop"
+            icon.name: "media-playback-stop"
             compact: header.compact
             enabled: page.canStop
             text: i18nc("@action:button a service", "Stop")
             onClicked: page.stop(false)
         }
         CommandButton {
-            glyph: "restart"
+            icon.name: "system-reboot"
             compact: header.compact
             enabled: page.canStop
             text: i18nc("@action:button a service", "Restart")
@@ -117,7 +118,7 @@ FocusScope {
             text: i18nc("@action:inmenu a service", "Restart")
             onTriggered: page.stop(true)
         }
-        MenuSeparator {}
+        QQC2.MenuSeparator {}
         MenuItem {
             enabled: (page.selection.file ?? "").length > 0
             text: i18nc("@action:inmenu", "Open file location")

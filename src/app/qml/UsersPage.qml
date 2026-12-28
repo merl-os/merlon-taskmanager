@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import org.taskmanager.core
 
 /** Who has a session open, and what each one is using. */
@@ -59,21 +60,21 @@ FocusScope {
         title: i18nc("@title page", "Users")
 
         CommandButton {
-            glyph: "run"
+            icon.name: "system-run"
             compact: header.compact
             text: i18nc("@action:button", "Run new task")
             onClicked: page.runDialog.open()
         }
         CommandSeparator {}
         CommandButton {
-            glyph: page.isUser || !page.canEnd ? "disconnect" : "end"
+            icon.name: page.isUser || !page.canEnd ? "im-kick-user" : "process-stop"
             compact: header.compact
             enabled: page.isUser ? page.selection.canDisconnect : page.canEnd
             text: page.isUser || !page.canEnd ? i18nc("@action:button leave the session open and lock it", "Disconnect") : i18nc("@action:button", "End task")
             onClicked: page.isUser ? page.disconnect() : commands.end(page.selection)
         }
         CommandButton {
-            glyph: "people"
+            icon.name: "system-users"
             compact: header.compact
             text: i18nc("@action:button", "Manage user accounts")
             onClicked: Actions.openSettings("kcm_users")
@@ -81,7 +82,7 @@ FocusScope {
         CommandSeparator {}
         IconButton {
             id: more
-            glyph: "more"
+            icon.name: "overflow-menu"
             text: i18nc("@action:button", "See more")
             onClicked: viewMenu.popup(more, more.width - viewMenu.implicitWidth, more.height + 4)
         }
@@ -120,13 +121,13 @@ FocusScope {
             text: i18nc("@action:inmenu", "Collapse all")
             onTriggered: Users.collapseAll()
         }
-        MenuSeparator {}
+        QQC2.MenuSeparator {}
         ValuesMenu { model: Users }
     }
     ColumnsMenu {
         id: columnMenu
         table: table
-        MenuSeparator {}
+        QQC2.MenuSeparator {}
         ValuesMenu { model: Users }
     }
     Menu {
@@ -145,7 +146,7 @@ FocusScope {
             text: i18nc("@action:inmenu end the session", "Sign out")
             onTriggered: page.signOut()
         }
-        MenuSeparator {}
+        QQC2.MenuSeparator {}
         MenuItem {
             text: i18nc("@action:inmenu", "Manage user accounts")
             onTriggered: Actions.openSettings("kcm_users")
@@ -162,9 +163,9 @@ FocusScope {
             selection: page.selection
             commands: commands
         }
-        MenuSeparator {}
+        QQC2.MenuSeparator {}
         ValuesMenu { model: Users }
-        MenuSeparator {}
+        QQC2.MenuSeparator {}
         MenuItem {
             enabled: (page.selection.pid ?? 0) > 0
             text: i18nc("@action:inmenu", "Go to details")

@@ -1,7 +1,7 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import QtQuick.Templates as T
 import org.taskmanager.core
 
 /** "Run new task". */
@@ -27,39 +27,19 @@ Dialog {
         Layout.fillWidth: true
         spacing: 8
 
-        T.TextField {
+        QQC2.TextField {
             id: command
             Layout.fillWidth: true
-            implicitHeight: 32
-            leftPadding: 10
-            rightPadding: 10
-            verticalAlignment: TextInput.AlignVCenter
-            font: Look.font
-            color: Look.ink
-            selectionColor: Look.accent
-            selectedTextColor: Look.dark ? "black" : "white"
-            selectByMouse: true
             inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
-            onAccepted: dialog.accept()
-            background: Rectangle {
-                radius: 4
-                color: Look.dark ? Qt.alpha("black", 0.2) : "white"
-                border.width: 1
-                border.color: Look.line
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                    height: command.activeFocus ? 2 : 1
-                    radius: 1
-                    color: command.activeFocus ? Look.accent : Qt.alpha(Look.ink, 0.4)
-                }
-            }
+            onAccepted: if (dialog.canAccept) dialog.accept()
         }
-        PushButton {
+        QQC2.Button {
+            Layout.minimumWidth: 96
             text: i18nc("@action:button choose a file", "Browse…")
             onClicked: files.open()
         }
     }
-    CheckBox {
+    QQC2.CheckBox {
         id: administrator
         Layout.fillWidth: true
         text: i18nc("@option:check", "Create this task with administrative privileges")

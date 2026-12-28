@@ -36,10 +36,8 @@ T.AbstractButton {
     }
     contentItem: Item {
         Glyph {
-            x: 12
+            x: 13
             anchors.verticalCenter: parent.verticalCenter
-            implicitWidth: 18
-            implicitHeight: 18
             name: item.glyph
         }
         Label {

@@ -17,7 +17,11 @@ using namespace Qt::StringLiterals;
 int main(int argc, char **argv)
 {
     KIconTheme::initTheme();
+    // With QApplication, the platform theme of Plasma chooses the style of the controls: that of the global theme.
     QApplication app(argc, argv);
+    if (const QString style = QQuickStyle::name(); style.isEmpty() || style == "Fusion"_L1) {
+        QQuickStyle::setStyle(u"org.kde.desktop"_s); // outside Plasma
+    }
 
     // When running from the build directory, translations are not installed yet.
     const QDir buildLocale(QCoreApplication::applicationDirPath() + "/../locale"_L1);
@@ -33,9 +37,6 @@ int main(int argc, char **argv)
     KAboutData::setApplicationData(about);
     QApplication::setWindowIcon(QIcon::fromTheme(u"taskmanager"_s, QIcon(u":/qt/qml/org/taskmanager/ui/taskmanager.svg"_s)));
     KCrash::initialize();
-    if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
-        QQuickStyle::setStyle(u"org.kde.desktop"_s);
-    }
     // It can be hidden, and still be there.
     QApplication::setQuitOnLastWindowClosed(false);
     // The window has round corners.

@@ -112,5 +112,6 @@ of Flatpak apps is counted. Until you first sign in with one of the two, the imp
 
 ## Licence
 
-GPL-3.0-or-later. The icons are from Microsoft's Fluent System Icons, under the MIT licence
-(`src/app/icons`), except for our own, which are listed there. This project is not related to Microsoft.
+GPL-3.0-or-later. The icons and the look of the controls are those of the KDE theme in use: to look like Windows 11
+it needs Merlon's (`../merlon-theme` and the icons of `../merlon-control-panel`). This project is not related to
+Microsoft.

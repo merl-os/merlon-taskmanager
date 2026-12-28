@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.taskmanager.core
 
@@ -30,7 +31,7 @@ FocusScope {
         id: line
         required property string option
         property alias text: box.text
-        CheckBox {
+        QQC2.CheckBox {
             id: box
             anchors.verticalCenter: parent.verticalCenter
             width: Math.min(implicitWidth, parent.width)
@@ -56,6 +57,7 @@ FocusScope {
         contentHeight: cards.height + 28
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
         ColumnLayout {
             id: cards
@@ -66,7 +68,7 @@ FocusScope {
             SettingCard {
                 id: theme
                 Layout.fillWidth: true
-                glyph: "paint_brush"
+                glyph: "draw-brush"
                 title: i18nc("@title:group", "App theme")
                 description: i18nc("@info", "Select which app theme to display")
                 value: page.themes.find(theme => theme.value === Options.theme)?.text ?? ""
@@ -80,7 +82,7 @@ FocusScope {
                         required property int index
                         ruled: index === 0
                         implicitHeight: 42
-                        RadioButton {
+                        QQC2.RadioButton {
                             anchors.verticalCenter: parent.verticalCenter
                             autoExclusive: false
                             text: choice.modelData.text
@@ -95,7 +97,7 @@ FocusScope {
             }
             SettingCard {
                 Layout.fillWidth: true
-                glyph: "home"
+                glyph: "go-home"
                 title: i18nc("@title:group", "Default start page")
                 description: i18nc("@info", "Choose which page Task Manager opens to")
                 control: ComboBox {
@@ -108,7 +110,7 @@ FocusScope {
             }
             SettingCard {
                 Layout.fillWidth: true
-                glyph: "startup"
+                glyph: "speedometer"
                 title: i18nc("@title:group", "Real time update speed")
                 description: i18nc("@info", "Choose how often to update the system resource usage report")
                 control: ComboBox {
@@ -126,7 +128,7 @@ FocusScope {
             SettingCard {
                 id: behaviour
                 Layout.fillWidth: true
-                glyph: "window_multiple"
+                glyph: "window-duplicate"
                 title: i18nc("@title:group", "Window management")
                 description: i18nc("@info", "Specify default Task Manager window behavior")
                 expandable: true
@@ -150,7 +152,7 @@ FocusScope {
             SettingCard {
                 id: other
                 Layout.fillWidth: true
-                glyph: "apps_list_detail"
+                glyph: "view-list-details"
                 title: i18nc("@title:group", "Other options")
                 description: i18nc("@info", "Show full account name, show history for all processes")
                 expandable: true
@@ -165,11 +167,5 @@ FocusScope {
                 }
             }
         }
-    }
-    ThinScrollBar {
-        anchors { right: parent.right; top: flickable.top; bottom: parent.bottom }
-        position: flickable.contentHeight > 0 ? flickable.contentY / flickable.contentHeight : 0
-        size: flickable.contentHeight > 0 ? flickable.height / flickable.contentHeight : 1
-        onMoved: position => flickable.contentY = position * flickable.contentHeight
     }
 }

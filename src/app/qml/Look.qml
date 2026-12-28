@@ -22,10 +22,8 @@ QtObject {
     readonly property color line: Qt.alpha(ink, dark ? 0.09 : 0.09)
     readonly property color hover: Qt.alpha(ink, 0.05)
     readonly property color pressed: Qt.alpha(ink, 0.03)
-    /** What menus and dialogs are made of. */
+    /** What is above the page, like a notice. */
     readonly property color raised: dark ? Qt.lighter(view, 1.12) : "#fbfbfb"
-    readonly property color raisedLine: dark ? Qt.alpha("black", 0.5) : Qt.alpha("black", 0.12)
-    readonly property real disabled: 0.38
 
     readonly property int titleBar: 56
     readonly property int radius: 8

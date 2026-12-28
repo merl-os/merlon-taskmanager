@@ -22,7 +22,7 @@ FocusScope {
         title: i18nc("@title page", "App history")
 
         CommandButton {
-            glyph: "run"
+            icon.name: "system-run"
             compact: header.compact
             text: i18nc("@action:button", "Run new task")
             onClicked: page.runDialog.open()
@@ -30,7 +30,7 @@ FocusScope {
         CommandSeparator {}
         IconButton {
             id: more
-            glyph: "more"
+            icon.name: "overflow-menu"
             text: i18nc("@action:button", "See more")
             onClicked: moreMenu.popup(more, more.width - moreMenu.implicitWidth, more.height + 4)
         }

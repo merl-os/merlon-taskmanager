@@ -1,38 +1,25 @@
 import QtQuick
-import QtQuick.Templates as T
+import QtQuick.Controls as QQC2
 
-T.AbstractButton {
+/** Only its icon; what it is called appears under the pointer. */
+QQC2.ToolButton {
     id: button
 
-    property string glyph
-    property int glyphSize: 20
+    property int iconSize: 16
     /** Once it is used, what it is called only gets in the way of what it opens. */
     property bool used: false
 
     implicitWidth: 36
     implicitHeight: 32
-    hoverEnabled: true
     focusPolicy: Qt.TabFocus
-    opacity: enabled ? 1 : Look.disabled
+    display: QQC2.AbstractButton.IconOnly
+    icon.width: iconSize
+    icon.height: iconSize
     onClicked: used = true
     onHoveredChanged: used = false
     Keys.onReturnPressed: click()
     Keys.onEnterPressed: click()
 
-    background: Rectangle {
-        radius: 4
-        color: button.down ? Look.pressed : button.hovered ? Look.hover : "transparent"
-        border.width: button.visualFocus ? 2 : 0
-        border.color: Look.ink
-    }
-    contentItem: Item {
-        Glyph {
-            anchors.centerIn: parent
-            implicitWidth: button.glyphSize
-            implicitHeight: button.glyphSize
-            name: button.glyph
-        }
-    }
     Tip {
         text: button.text
         visible: button.hovered && !button.down && !button.used

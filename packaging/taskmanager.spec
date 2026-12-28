@@ -76,7 +76,6 @@ desktop-file-validate %{buildroot}%{_datadir}/applications/%{name}.desktop
 %{_datadir}/systemd/user/%{name}-startup.timer
 %dir %{_datadir}/licenses/%{name}
 %license %{_datadir}/licenses/%{name}/LICENSE
-%license %{_datadir}/licenses/%{name}/fluentui-system-icons.txt
 
 %changelog
 * Thu Dec 24 2026 PlasmaCenter - 0.1.0-1

@@ -10,13 +10,13 @@ Item {
     signal opened(string page)
 
     readonly property list<var> pages: [
-        {id: "processes", glyph: "processes", title: i18nc("@title page", "Processes")},
-        {id: "performance", glyph: "performance", title: i18nc("@title page", "Performance")},
-        {id: "history", glyph: "history", title: i18nc("@title page", "App history")},
-        {id: "startup", glyph: "startup", title: i18nc("@title page", "Startup apps")},
-        {id: "users", glyph: "people", title: i18nc("@title page", "Users")},
-        {id: "details", glyph: "details", title: i18nc("@title page", "Details")},
-        {id: "services", glyph: "services", title: i18nc("@title page", "Services")},
+        {id: "processes", glyph: "view-process-all", title: i18nc("@title page", "Processes")},
+        {id: "performance", glyph: "view-statistics", title: i18nc("@title page", "Performance")},
+        {id: "history", glyph: "view-history", title: i18nc("@title page", "App history")},
+        {id: "startup", glyph: "speedometer", title: i18nc("@title page", "Startup apps")},
+        {id: "users", glyph: "system-users", title: i18nc("@title page", "Users")},
+        {id: "details", glyph: "format-list-unordered", title: i18nc("@title page", "Details")},
+        {id: "services", glyph: "plugins", title: i18nc("@title page", "Services")},
     ]
 
     implicitWidth: expanded ? 215 : 52
@@ -35,7 +35,7 @@ Item {
 
         NavItem {
             implicitWidth: 42
-            glyph: "navigation"
+            glyph: "application-menu"
             text: rail.expanded ? i18nc("@action:button", "Close the navigation bar") : i18nc("@action:button", "Open the navigation bar")
             onClicked: rail.expanded = !rail.expanded
         }
@@ -84,7 +84,7 @@ Item {
         }
         NavItem {
             Layout.fillWidth: true
-            glyph: "settings"
+            glyph: "configure"
             text: i18nc("@title page", "Settings")
             expanded: rail.expanded
             current: rail.page === "settings"

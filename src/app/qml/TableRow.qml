@@ -123,7 +123,7 @@ Item {
                     implicitWidth: 13
                     implicitHeight: 13
                     visible: row.model.expandable ?? false
-                    name: row.model.expanded ? "chevron_down" : "chevron_right"
+                    name: row.model.expanded ? "go-down-symbolic" : "go-next-symbolic"
                     opacity: 0.75
                     TapHandler {
                         gesturePolicy: TapHandler.WithinBounds
@@ -140,12 +140,12 @@ Item {
                     visible: row.model.kind !== ProcessModel.UserRow
                     source: row.model.icon || generic
                     fallback: generic
-                    readonly property string generic: Qt.resolvedUrl(row.model.service ? "icons/color/service.svg" : "icons/color/program.svg")
+                    readonly property string generic: row.model.service ? "preferences-system-services" : "application-x-executable"
                 }
                 Glyph {
                     anchors.fill: icon
                     visible: !icon.visible && !row.model.icon
-                    name: "person"
+                    name: "user"
                 }
                 Kirigami.ShadowedImage {
                     anchors.fill: icon
@@ -176,7 +176,7 @@ Item {
                 implicitWidth: 15
                 implicitHeight: 15
                 visible: row.model.state === ProcessModel.Suspended
-                name: "pause"
+                name: "media-playback-pause"
             }
             Label {
                 x: 7
