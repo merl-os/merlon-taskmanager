@@ -10,7 +10,6 @@ qt_add_library(taskmanager_ui STATIC
     tray.cpp
     windowframe.cpp
 )
-file(GLOB icons RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS icons/*.svg icons/color/*.svg)
 file(GLOB pages RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} CONFIGURE_DEPENDS qml/*.qml)
 set_source_files_properties(qml/Look.qml qml/Options.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
 foreach(page ${pages})
@@ -23,7 +22,7 @@ qt_add_qml_module(taskmanager_ui
     VERSION 1.0
     NO_PLUGIN
     QML_FILES ${pages}
-    RESOURCES ${icons} ${PROJECT_SOURCE_DIR}/data/taskmanager.svg
+    RESOURCES ${PROJECT_SOURCE_DIR}/data/taskmanager.svg
 )
 target_include_directories(taskmanager_ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(taskmanager_ui PUBLIC
@@ -36,5 +35,3 @@ add_executable(taskmanager main.cpp)
 target_link_libraries(taskmanager PRIVATE taskmanager_ui KF6::CoreAddons KF6::Crash KF6::DBusAddons KF6::IconThemes)
 install(TARGETS taskmanager ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
 install(FILES ${PROJECT_SOURCE_DIR}/LICENSE DESTINATION ${KDE_INSTALL_DATADIR}/licenses/taskmanager)
-# The licence of the icons asks for it to go with every copy.
-install(FILES icons/LICENSE DESTINATION ${KDE_INSTALL_DATADIR}/licenses/taskmanager RENAME fluentui-system-icons.txt)

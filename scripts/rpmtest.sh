@@ -23,7 +23,7 @@ podman run --rm --network=none --userns=keep-id -v "${ROOT}:/workspace:z" -w /wo
   bash -c 'rm -rf build/stage && cmake --install build --prefix build/stage >/dev/null'
 check "it has everything that gets installed" "" "$(diff <(list "${ROOT}/build/stage") <(list "${payload}/usr"))"
 check "the full path of the program" "Exec=/usr/bin/taskmanager %u" "$(grep '^Exec=' "${payload}/usr/share/applications/taskmanager.desktop")"
-check "the licences of what it includes" "LICENSE fluentui-system-icons.txt" "$(rpm -qpL "${rpms[0]}" 2>/dev/null | sed 's|.*/||' | LC_ALL=C sort | xargs)"
+check "the licences of what it includes" "LICENSE" "$(rpm -qpL "${rpms[0]}" 2>/dev/null | sed 's|.*/||' | LC_ALL=C sort | xargs)"
 check "nothing from the build machine" "" "$(grep -rlE "/workspace|${HOME}" "${payload}" || true)"
 
 # On a copy of the database of this machine.

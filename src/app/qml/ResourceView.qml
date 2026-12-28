@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.taskmanager.core
 
@@ -28,6 +29,7 @@ Item {
         contentHeight: column.height + 24
         boundsBehavior: Flickable.StopAtBounds
         clip: true
+        QQC2.ScrollBar.vertical: QQC2.ScrollBar {}
 
         TapHandler {
             acceptedButtons: Qt.RightButton
@@ -312,11 +314,5 @@ Item {
                 }
             }
         }
-    }
-    ThinScrollBar {
-        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-        position: flickable.contentHeight > 0 ? flickable.contentY / flickable.contentHeight : 0
-        size: flickable.contentHeight > 0 ? flickable.height / flickable.contentHeight : 1
-        onMoved: position => flickable.contentY = position * flickable.contentHeight
     }
 }

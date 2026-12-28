@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as QQC2
 
 /** A list of boxes to tick, in a frame. */
 Rectangle {
@@ -24,7 +25,11 @@ Rectangle {
         boundsBehavior: Flickable.StopAtBounds
         // By their number, so that ticking one does not make them all again.
         model: frame.entries.length
-        delegate: CheckBox {
+        QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+            parent: frame
+            anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
+        }
+        delegate: QQC2.CheckBox {
             required property int index
             readonly property var entry: frame.entries[index]
             width: list.width - 12
@@ -36,11 +41,5 @@ Rectangle {
             nextCheckState: () => checkState
             onClicked: frame.toggled(index)
         }
-    }
-    ThinScrollBar {
-        anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-        position: list.contentHeight > 0 ? list.contentY / list.contentHeight : 0
-        size: list.contentHeight > 0 ? list.height / list.contentHeight : 1
-        onMoved: position => list.contentY = position * list.contentHeight
     }
 }

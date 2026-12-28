@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import org.taskmanager.core
 
 /** Every process, one by one. */
@@ -55,14 +56,14 @@ FocusScope {
         title: i18nc("@title page", "Details")
 
         CommandButton {
-            glyph: "run"
+            icon.name: "system-run"
             compact: header.compact
             text: i18nc("@action:button", "Run new task")
             onClicked: page.runDialog.open()
         }
         CommandSeparator {}
         CommandButton {
-            glyph: "end"
+            icon.name: "process-stop"
             compact: header.compact
             enabled: page.canEnd
             text: i18nc("@action:button", "End task")
@@ -70,7 +71,7 @@ FocusScope {
         }
         IconButton {
             id: more
-            glyph: "more"
+            icon.name: "overflow-menu"
             text: i18nc("@action:button", "See more")
             onClicked: viewMenu.popup(more, more.width - viewMenu.implicitWidth, more.height + 4)
         }
@@ -157,7 +158,7 @@ FocusScope {
         required property int priority
         text: Details.priorityName(priority)
         checkable: true
-        exclusive: true
+        autoExclusive: true
         checked: page.selection.priority === priority
         enabled: page.selection.canPrioritize ?? false
         onTriggered: page.setPriority(priority)
@@ -178,7 +179,7 @@ FocusScope {
             selection: page.selection
             commands: commands
         }
-        MenuSeparator {}
+        QQC2.MenuSeparator {}
         Menu {
             title: i18nc("@title:menu", "Set priority")
             PriorityItem { priority: DetailsModel.RealTime }
@@ -193,7 +194,7 @@ FocusScope {
             text: i18nc("@action:inmenu", "Set affinity")
             onTriggered: affinityDialog.ask(page.selection.name, page.selection.processes[0])
         }
-        MenuSeparator {}
+        QQC2.MenuSeparator {}
         MenuItem {
             enabled: (page.selection.executable ?? "").length > 0
             text: i18nc("@action:inmenu", "Open file location")

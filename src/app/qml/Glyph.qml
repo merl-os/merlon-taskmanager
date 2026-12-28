@@ -1,14 +1,14 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
 
-/** One of our own icons, in the colour of the text. */
+/** An icon of the icon theme, in the colour of the text. The names are those of KDE, so that any theme has them. */
 Kirigami.Icon {
-    /** Name of a file in src/app/icons. */
+    /** Such as "view-history" or "go-next-symbolic". */
     property string name
 
-    implicitWidth: 20
-    implicitHeight: 20
-    source: name.length > 0 ? Qt.resolvedUrl(`icons/${name}.svg`) : ""
+    implicitWidth: 16
+    implicitHeight: 16
+    source: name
     isMask: true
     color: Look.ink
 }

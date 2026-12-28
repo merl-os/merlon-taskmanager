@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Window
 import org.taskmanager.core
 
@@ -78,6 +79,10 @@ FocusScope {
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentWidth > width
         clip: true
+        QQC2.ScrollBar.horizontal: QQC2.ScrollBar {
+            parent: table
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; rightMargin: 12 }
+        }
 
         TableHeader {
             id: titles
@@ -103,6 +108,13 @@ FocusScope {
             boundsBehavior: Flickable.StopAtBounds
             // The page is what moves, not whoever is dragging over a row.
             interactive: false
+            onContentYChanged: if (bar.pressed) place = contentY - originY
+            QQC2.ScrollBar.vertical: QQC2.ScrollBar {
+                id: bar
+                // The list is as wide as its columns, and this stays in sight.
+                parent: table
+                anchors { top: parent.top; topMargin: titles.height; right: parent.right; bottom: parent.bottom; bottomMargin: 2 }
+            }
 
             delegate: TableRow {
                 width: list.width
@@ -160,19 +172,6 @@ FocusScope {
                 }
             }
         }
-    }
-    ThinScrollBar {
-        anchors { right: parent.right; top: parent.top; topMargin: titles.height; bottom: parent.bottom; bottomMargin: 2 }
-        position: list.contentHeight > 0 ? (list.contentY - list.originY) / list.contentHeight : 0
-        size: list.contentHeight > 0 ? list.height / list.contentHeight : 1
-        onMoved: position => list.goTo(list.originY + position * list.contentHeight)
-    }
-    ThinScrollBar {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; rightMargin: 12 }
-        vertical: false
-        position: sideways.contentX / sideways.contentWidth
-        size: sideways.width / sideways.contentWidth
-        onMoved: position => sideways.contentX = position * sideways.contentWidth
     }
 
     Label {

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Controls as QQC2
 import org.taskmanager.core
 
 FocusScope {
@@ -52,7 +53,7 @@ FocusScope {
         title: i18nc("@title page", "Performance")
 
         CommandButton {
-            glyph: "run"
+            icon.name: "system-run"
             compact: header.compact
             text: i18nc("@action:button", "Run new task")
             onClicked: page.runDialog.open()
@@ -60,7 +61,7 @@ FocusScope {
         CommandSeparator {}
         IconButton {
             id: more
-            glyph: "more"
+            icon.name: "overflow-menu"
             text: i18nc("@action:button", "See more")
             onClicked: menu.popup(more, more.width - menu.implicitWidth, more.height + 4)
         }
@@ -114,7 +115,7 @@ FocusScope {
             text: i18nc("@option:radio graph of the processor", "Overall utilization")
             visible: menu.cpu
             checkable: true
-            exclusive: true
+            autoExclusive: true
             checked: !view.logical
             onTriggered: menu.chooseGraph(false)
         }
@@ -122,7 +123,7 @@ FocusScope {
             text: i18nc("@option:radio graph of the processor", "Logical processors")
             visible: menu.cpu
             checkable: true
-            exclusive: true
+            autoExclusive: true
             checked: view.logical
             onTriggered: menu.chooseGraph(true)
         }
@@ -136,7 +137,7 @@ FocusScope {
                 Settings.setValue("KernelTimes", view.kernelTimes);
             }
         }
-        MenuSeparator {
+        QQC2.MenuSeparator {
             visible: menu.cpu
         }
         MenuItem {

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Templates as T
+import org.kde.kirigami as Kirigami
 
 /** A row of "Settings". It opens if there is something inside; if not, its control goes on the right. */
 Rectangle {
@@ -22,6 +23,9 @@ Rectangle {
     border.width: 1
     border.color: Look.line
     clip: true
+    // So that the style knows what is behind its controls.
+    Kirigami.Theme.inherit: false
+    Kirigami.Theme.colorSet: Kirigami.Theme.View
 
     Accessible.role: Accessible.Grouping
     Accessible.name: title
@@ -48,7 +52,7 @@ Rectangle {
         }
     }
     Glyph {
-        x: 23
+        x: 25
         y: Math.round((head.height - height) / 2)
         name: card.glyph
     }
@@ -87,9 +91,7 @@ Rectangle {
         Glyph {
             anchors.verticalCenter: parent.verticalCenter
             visible: card.expandable
-            implicitWidth: 16
-            implicitHeight: 16
-            name: card.expanded ? "chevron_up" : "chevron_down"
+            name: card.expanded ? "go-up-symbolic" : "go-down-symbolic"
         }
     }
     Item {

@@ -32,7 +32,11 @@ once. The tray icon and hiding the window are only tested with `SANDBOX_APPS=kde
 - Only `TaskActions` (processes and sessions), `Services` (services) and `Startup` (`~/.config/autostart`)
   change anything.
 - `src/app`: `Application` ties everything together and hands it to QML as `org.taskmanager.core`; the `.qml` files
-  are `org.taskmanager.ui`. Colours and sizes are in `Look.qml`.
+  are `org.taskmanager.ui`. The colours and sizes of what is not a control are in `Look.qml`.
+- Controls are those of QtQuick Controls and icons those of the icon theme, by their KDE names. Their look belongs to
+  the theme: if one has to change, it is changed in `../merlon-theme` (or in the icons of `../merlon-control-panel`), not
+  here. `ComboBox`, `Dialog`, `Menu`, `CommandButton`… only add behaviour. `SANDBOX_MERLON=Light|Dark` opens the sandbox
+  with both themes, from `MERLON_THEME` and `MERLON_ICONS` if they are set.
 - `Options.qml` stores what is chosen in Settings, and `Main.qml` takes it where it belongs with `Binding`:
   `Appearance` (theme), `Pace` (how often to read), `Windows` (always on top), the models…
 - `Page.qml` makes each page the first time it is opened, not before: in `Main.qml`, what is inside is its `item`.
@@ -72,6 +76,8 @@ once. The tray icon and hiding the window are only tested with `SANDBOX_APPS=kde
 - `Kirigami.Theme` only works in items that are in the scene: in a singleton it is black. That is why `Main.qml`
   fills in the colours of `Look`. The accent is `focusColor`, because the selection one fades when the window is
   not active.
+- `DialogButtonBox` (Qt 6.12) sets `highlighted` to false in its buttons when it gets them and when it opens: `Dialog.qml`
+  puts it back.
 - Table rows are recycled and, while they wait, `row.model` holds nothing: `?? value`.
 - NVIDIA: the first version of `nvmlDeviceGetMemoryInfo` counts as used what the driver reserves. Do not wake up a
   suspended GPU to read it. Its power takes longer to read than all the rest: only while it is on screen.

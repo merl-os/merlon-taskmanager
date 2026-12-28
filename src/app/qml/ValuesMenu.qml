@@ -18,14 +18,14 @@ Menu {
         MenuItem {
             text: i18nc("@option:radio how to show figures", "Percents")
             checkable: true
-            exclusive: true
+            autoExclusive: true
             checked: values.model[units.property]
             onTriggered: values.model[units.property] = true
         }
         MenuItem {
             text: i18nc("@option:radio how to show figures", "Values")
             checkable: true
-            exclusive: true
+            autoExclusive: true
             checked: !values.model[units.property]
             onTriggered: values.model[units.property] = false
         }

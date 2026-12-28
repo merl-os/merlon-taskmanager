@@ -8,6 +8,8 @@
 # SANDBOX_REAL=1 shows the real processes and services. Only to look (screenshots, measurements):
 # with it, "End task" would end real programs.
 # SANDBOX_COLORS=BreezeLight replaces the user's colour scheme with another installed one.
+# SANDBOX_MERLON=Light (or Dark) uses the Merlon theme: its controls and colours are those that ../merlon-theme leaves in
+# build/root, and its icons, those of ../merlon-control-panel in build/distro. MERLON_THEME and MERLON_ICONS are other folders.
 # SANDBOX_SCALE=1.7 changes the screen scale.
 # SANDBOX_APPS="kcalc kwrite" opens those programs first, so that there are windows; with kded6, a tray.
 # Inside, the repository is at /tmp/app (read only) and the output folder at /tmp/out.
@@ -26,6 +28,13 @@ if [[ "${1:-}" != "--inside" ]]; then
   for folder in icons color-schemes; do
     [[ -d "${HOME}/.local/share/${folder}" ]] && theme+=(--ro-bind "${HOME}/.local/share/${folder}" "/var/home/sandbox/.local/share/${folder}")
   done
+  if [[ -n "${SANDBOX_MERLON:-}" ]]; then
+    merlon="${MERLON_THEME:-${ROOT}/../merlon-theme/build/root}"
+    icons="${MERLON_ICONS:-${ROOT}/../merlon-control-panel/build/distro/icons}"
+    theme+=(--ro-bind "${merlon}/usr/share/union/styles/aerro" /var/home/sandbox/.local/share/union/styles/aerro
+      --ro-bind "${merlon}/usr/share/color-schemes/Aerro${SANDBOX_MERLON}.colors" /tmp/merlon.colors
+      --ro-bind "${icons}" /tmp/share/icons)
+  fi
   # KWin does not start without a GPU; NVIDIA ones also use nodes of their own.
   gpu=()
   for device in /dev/dri /dev/nvidia*; do
@@ -46,10 +55,10 @@ if [[ "${1:-}" != "--inside" ]]; then
     "${theme[@]}" --ro-bind "${ROOT}" /tmp/app --bind "${OUT}" /tmp/out \
     --unshare-ipc --die-with-parent --new-session \
     --clearenv --setenv PATH /usr/bin --setenv LANG "${LANG:-C.UTF-8}" \
-    --setenv SANDBOX_COLORS "${SANDBOX_COLORS:-}" --setenv SANDBOX_REAL "${SANDBOX_REAL:-}" \
+    --setenv SANDBOX_COLORS "${SANDBOX_COLORS:-}" --setenv SANDBOX_MERLON "${SANDBOX_MERLON:-}" --setenv SANDBOX_REAL "${SANDBOX_REAL:-}" \
     --setenv SANDBOX_SCALE "${SANDBOX_SCALE:-1}" --setenv SANDBOX_APPS "${SANDBOX_APPS:-}" \
     --setenv XDG_CONFIG_DIRS "/var/home/sandbox/.config/kdedefaults:/etc/xdg:/usr/share/kde-settings/kde-profile/default/xdg" \
-    --setenv XDG_DATA_DIRS "/var/home/sandbox/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share" \
+    --setenv XDG_DATA_DIRS "/tmp/share:/var/home/sandbox/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share" \
     --setenv HOME /var/home/sandbox --setenv XDG_RUNTIME_DIR "/run/user/${UID}" \
     --chdir /tmp/out /tmp/app/scripts/sandbox.sh --inside "$@"
 fi
@@ -67,6 +76,13 @@ if [[ -n "${SANDBOX_COLORS}" ]]; then
   icons=breeze
   [[ "${SANDBOX_COLORS}" == *Dark* ]] && icons=breeze-dark
   { cat "/usr/share/color-schemes/${SANDBOX_COLORS}.colors" && printf '\n[Icons]\nTheme=%s\n' "${icons}"; } >"${HOME}/.config/kdeglobals"
+fi
+
+if [[ -n "${SANDBOX_MERLON}" ]]; then
+  rm -rf "${HOME}/.config/kdedefaults" "${HOME}/.config/kdeglobals"
+  icons=PlasmaCenter
+  [[ "${SANDBOX_MERLON}" == Dark ]] && icons=PlasmaCenter-dark
+  { cat /tmp/merlon.colors && printf '\n[Icons]\nTheme=%s\n[KDE]\nwidgetStyle=Union\nunionStyle=aerro\n' "${icons}"; } >"${HOME}/.config/kdeglobals"
 fi
 
 export XDG_CURRENT_DESKTOP=KDE XDG_SESSION_TYPE=wayland KDE_FULL_SESSION=true KDE_SESSION_VERSION=6

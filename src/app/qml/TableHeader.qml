@@ -36,7 +36,7 @@ Item {
                     implicitWidth: header.table.dense ? 9 : 12
                     implicitHeight: implicitWidth
                     visible: title.sorted
-                    name: header.table.model.sortDescending ? "chevron_down" : "chevron_up"
+                    name: header.table.model.sortDescending ? "go-down-symbolic" : "go-up-symbolic"
                     opacity: 0.7
                 }
                 Label {

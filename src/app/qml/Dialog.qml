@@ -1,92 +1,57 @@
 import QtQuick
+import QtQuick.Controls as QQC2
 import QtQuick.Layouts
-import QtQuick.Templates as T
 
 /** A question over the window, with its buttons in a strip at the bottom. */
-T.Popup {
+QQC2.Dialog {
     id: dialog
 
-    property string title
     property string acceptText
     property bool canAccept: true
     default property alias content: body.data
-    signal accepted()
 
-    function accept() {
-        if (canAccept) {
-            close();
-            accepted();
-        }
-    }
-
-    parent: T.Overlay.overlay
+    parent: QQC2.Overlay.overlay
     x: Math.round((parent.width - width) / 2)
     y: Math.round((parent.height - height) / 2)
     width: Math.min(440, parent.width - 48)
-    height: contentHeight
-    contentHeight: column.implicitHeight
-    padding: 0
     modal: true
     focus: true
-    closePolicy: T.Popup.CloseOnEscape
+    closePolicy: QQC2.Popup.CloseOnEscape
 
-    T.Overlay.modal: Rectangle {
+    // The window has round corners.
+    QQC2.Overlay.modal: Rectangle {
         color: Qt.alpha("black", 0.3)
         radius: Look.radius
     }
-    background: Rectangle {
-        radius: 8
-        color: Look.raised
-        border.width: 1
-        border.color: Look.dark ? Qt.alpha("white", 0.12) : Look.raisedLine
+    // The title is a question, and may need several lines.
+    Binding {
+        target: dialog.header
+        property: "wrapMode"
+        value: Text.Wrap
+        when: dialog.header?.wrapMode !== undefined
     }
     contentItem: ColumnLayout {
-        id: column
-        spacing: 0
+        id: body
+        spacing: 14
+    }
+    footer: QQC2.DialogButtonBox {
+        id: buttons
+        // Both as wide as they can be.
+        readonly property real half: (availableWidth - spacing) / 2
 
-        ColumnLayout {
-            id: body
-            Layout.margins: 24
-            Layout.topMargin: 20
-            spacing: 14
-
-            Label {
-                Layout.fillWidth: true
-                text: dialog.title
-                font.pointSize: Look.font.pointSize * 1.42
-                font.weight: Font.DemiBold
-                wrapMode: Text.Wrap
-                elide: Text.ElideNone
-            }
+        QQC2.Button {
+            QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.AcceptRole
+            width: buttons.half
+            highlighted: true
+            // The box takes it away from its buttons, when it gets them and when it opens.
+            onHighlightedChanged: highlighted = true
+            enabled: dialog.canAccept
+            text: dialog.acceptText
         }
-        Rectangle {
-            Layout.fillWidth: true
-            implicitHeight: 72
-            bottomLeftRadius: 8
-            bottomRightRadius: 8
-            color: Qt.alpha(Look.window, 0.9)
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: 20
-                spacing: 8
-
-                PushButton {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 10
-                    highlighted: true
-                    enabled: dialog.canAccept
-                    text: dialog.acceptText
-                    onClicked: dialog.accept()
-                }
-                PushButton {
-                    id: cancel
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 10
-                    text: i18nc("@action:button", "Cancel")
-                    onClicked: dialog.close()
-                }
-            }
+        QQC2.Button {
+            QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole
+            width: buttons.half
+            text: i18nc("@action:button", "Cancel")
         }
     }
     enter: Transition {
